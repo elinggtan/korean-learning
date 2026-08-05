@@ -279,7 +279,7 @@ a { color: var(--teal-dark); }
 .speak-btn.is-speaking { background: var(--teal); color: var(--on-brand-dark); }
 .speech-check-btn { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 6px 12px; font-size: 12.5px; margin-top: 6px; }
 .speech-check-btn.is-listening { background: var(--coral-tint); border-color: var(--coral); color: var(--ink); } /* coral text on coral-tint is only 3:1 — using ink (11.98:1) instead, border still carries the coral cue */
-.speech-result-box { margin-top: 6px; padding: 8px 10px; border-radius: var(--radius-s); font-size: 12.5px; }
+.speech-result-box { margin-top: 6px; padding: 8px 10px; border-radius: var(--radius-s); font-size: 12.5px; line-height: 1.7; white-space: pre-line; } /* pre-line: the iOS diagnostic message is two sentences on two lines */
 .speech-result-box.is-pass { background: var(--teal-tint); color: var(--teal-dark); }
 .speech-result-box.is-diff { background: var(--coral-tint); color: var(--ink); } /* same contrast fix as .speech-check-btn.is-listening above */
 
@@ -411,8 +411,23 @@ a { color: var(--teal-dark); }
 .stat-tile-num { font-family: var(--font-mono); font-weight: 700; font-size: 22px; }
 .stat-tile-label { font-size: 11px; color: var(--ink-soft); }
 .stat-tiles-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
-.achievement-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 6px 12px; font-size: 12px; margin: 3px; }
-.achievement-chip.is-earned { background: var(--gold-tint); border-color: var(--gold); }
+/* Achievement badges — copied verbatim from the Spanish site's block so the two
+   sites stay one visual system. Replaces the old .achievement-chip pill, which
+   could only show EARNED badges; the badge grid shows locked ones too, with the
+   progress line that says what is still missing. */
+.achievement-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.achievement-badge { background: var(--card); border-radius: var(--radius-m); box-shadow: var(--shadow-card); padding: 14px; text-align: center; }
+.achievement-badge.is-locked { opacity: 0.45; }
+@keyframes badge-unlock-pop {
+  0% { transform: scale(1); box-shadow: var(--shadow-card); }
+  40% { transform: scale(1.15); box-shadow: 0 0 0 10px color-mix(in srgb, var(--gold) 45%, transparent), var(--shadow-card); }
+  100% { transform: scale(1); box-shadow: var(--shadow-card); }
+}
+.achievement-badge.is-newly-unlocked { animation: badge-unlock-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@media (prefers-reduced-motion: reduce) { .achievement-badge.is-newly-unlocked { animation: none; } }
+.achievement-badge-icon { font-size: 26px; margin-bottom: 6px; }
+.achievement-badge-name { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.achievement-badge-progress { font-size: 11.5px; color: var(--ink-soft); }
 
 /* ============ PANELS / TOAST / SETTINGS ============ */
 .overlay-panel { position: fixed; inset: 0; background: rgba(28,28,30,.5); display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
@@ -1192,7 +1207,7 @@ a { color: var(--teal-dark); }
     <h3>📅 最近30天学习热力图</h3>
     <div class="heatmap-grid" id="heatmap-grid"></div>
     <h3>🏆 成就</h3>
-    <div id="achievements-list"></div>
+    <div class="achievement-grid" id="achievements-list"></div>
   </div>
 </div>
 
@@ -28303,30 +28318,163 @@ function isSpeechMatch(said, expected) {
   if (a === b) return true;
   return a.includes(b) || b.includes(a);
 }
-function buildSpeechCheckUI(expectedKo) {
-  const Ctor = getSpeechRecognitionCtor();
-  const wrap = document.createElement("div");
-  if (!Ctor) return wrap;
+/* Why the speech check can fail, in the learner's words. The API reports these
+   as `SpeechRecognitionErrorEvent.error`; showing the raw code alone is
+   useless, and showing nothing (what this used to do) is worse — on iOS the
+   whole feature just looked broken with no way to tell why. */
+const SPEECH_ERROR_ZH = {
+  "not-allowed": "麦克风权限被拒绝了。请在浏览器/系统设置里允许本站使用麦克风，然后重试。",
+  "service-not-allowed": "系统的语音识别服务不可用。iPhone 上通常是「设置 → 通用 → 键盘 → 启用听写」被关掉了，打开后重试。",
+  "audio-capture": "找不到可用的麦克风。检查一下是不是被别的 App 占用了。",
+  "no-speech": "没有听到声音。靠近麦克风、说得响一点再试一次。",
+  "network": "语音识别需要联网（识别在厂商服务器上做），当前网络不通。",
+  "aborted": "识别被中断了。再试一次。",
+  "language-not-supported": "这个浏览器的语音识别不支持韩语（ko-KR）。"
+};
+const SPEECH_WATCHDOG_MS = 12000; /* iOS/WebKit has a long-standing bug where the
+                                     mic never stops and no result ever arrives;
+                                     without this the button sits on "正在聆听"
+                                     forever and the learner is just stuck. */
+
+/* iPadOS 13+ reports itself as MacIntel, so the UA string alone is not enough. */
+function isIOSWebKit() {
+  const ua = navigator.userAgent || "";
+  return /iPad|iPhone|iPod/.test(ua) ||
+         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+/* WebKit has a documented conflict between audio playback and SpeechRecognition:
+   once the page has played audio, recognition silently dies — no onresult, no
+   onerror, not even onend. This site walks the learner straight into it, because
+   the shadowing flow is "press 🔊 to listen, then press 🎤 to repeat", and every
+   🔊 is a speechSynthesis utterance.
+
+   Cancelling the utterance and letting the audio session settle before start()
+   is a MITIGATION, not a fix — the underlying bug is WebKit's and we cannot
+   reach it from here. That is exactly why iOS gets the recorder up front
+   (see buildSpeechCheckUI) instead of being told to keep retrying this. */
+function speechReleaseAudioSession() {
+  try { if (window.speechSynthesis && window.speechSynthesis.speaking) window.speechSynthesis.cancel(); }
+  catch (e) { /* nothing we can do; start() below still gets its chance */ }
+}
+
+/* The always-available fallback: record yourself, play it back, judge it
+   yourself. Consistent with every other production task on this site — nothing
+   is auto-graded, because a spoken answer has nothing to grade against.
+   The recorder is built LAZILY on click: buildSpeechCheckUI runs once per
+   phrase card, and the Survival zone alone has 74 of them — mounting 74 live
+   recorders up front would be absurd. */
+function speechFallbackEl(reasonZh) {
+  const box = document.createElement("div");
+  const note = document.createElement("div"); note.className = "recorder-note";
+  setRichText(note, reasonZh);
+  box.appendChild(note);
+  if (!recorderCanRecord()) {
+    const hard = document.createElement("div"); hard.className = "recorder-note";
+    setRichText(hard, "这个浏览器也不能录音。**用手机自带的录音 App 录一遍再回放对照**——效果是一样的，跟读的价值本来就来自你自己听那一遍。");
+    box.appendChild(hard);
+    return box;
+  }
   const btn = document.createElement("button");
-  btn.type = "button"; btn.className = "speech-check-btn"; btn.textContent = "🎤 试着检测发音";
+  btn.type = "button"; btn.className = "speech-check-btn"; btn.textContent = "🎙 改用录音自评";
+  const slot = document.createElement("div");
+  btn.addEventListener("click", () => {
+    if (slot.childNodes.length) return;
+    btn.style.display = "none";
+    slot.appendChild(buildVoiceRecorderUI("录下来，回放一遍，自己判断像不像"));
+  });
+  box.appendChild(btn); box.appendChild(slot);
+  return box;
+}
+
+function buildSpeechCheckUI(expectedKo) {
+  const wrap = document.createElement("div");
+  const Ctor = getSpeechRecognitionCtor();
+
+  /* Both branches below used to `return wrap` empty, which rendered NOTHING —
+     indistinguishable from "this lesson has no shadowing check". */
+  if (!window.isSecureContext) {
+    wrap.appendChild(speechFallbackEl("⚠️ 当前不是安全来源（HTTPS），浏览器不允许使用麦克风。**用 https:// 或 localhost 打开本站**即可恢复自动识别。"));
+    return wrap;
+  }
+  if (!Ctor) {
+    wrap.appendChild(speechFallbackEl("ℹ️ 这个浏览器不支持自动语音识别（Web Speech API）。**iPhone 上的 Chrome / Firefox / 各类 App 内置浏览器都用 WebKit，通常都没有这个能力——换 Safari 打开一般就有了。**"));
+    return wrap;
+  }
+
+  /* iOS gets the working thing FIRST. The speech check is still offered below,
+     but demoted and labelled, because on WebKit it fails silently after any
+     audio has played — which on this site is every single time, since the
+     shadowing flow is "press 🔊, then press 🎤". Telling an iPhone learner to
+     keep retrying a 12-second hang is worse than handing them the recorder. */
+  const onIOS = isIOSWebKit();
+  if (onIOS) {
+    wrap.appendChild(speechFallbackEl("📱 检测到 iPhone / iPad。**Safari 的自动识别在播放过音频之后经常会卡住不返回结果**（WebKit 的已知问题，不是你的发音问题）。建议直接用下面的录音自评："));
+  }
+
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "speech-check-btn";
+  btn.textContent = onIOS ? "🎤 仍然试一下自动识别" : "🎤 试着检测发音";
   const result = document.createElement("div");
   result.className = "speech-result-box"; result.style.display = "none";
+  const fallbackSlot = document.createElement("div");
+  const showResult = (cls, text) => {
+    result.style.display = "block";
+    result.className = "speech-result-box " + cls;
+    setRichText(result, text);
+  };
+  /* After a real failure, offer the recorder instead of leaving a dead button. */
+  const offerFallback = (reasonZh) => {
+    if (fallbackSlot.childNodes.length) return;
+    fallbackSlot.appendChild(speechFallbackEl(reasonZh));
+  };
+
+  const idleLabel = btn.textContent;
   btn.addEventListener("click", () => {
     const rec = new Ctor();
     rec.lang = "ko-KR"; rec.maxAlternatives = 1;
     btn.classList.add("is-listening"); btn.textContent = "🎤 正在聆听...";
+    let settled = false;
+    const watchdog = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try { rec.abort(); } catch (e) { /* already dead */ }
+      btn.classList.remove("is-listening"); btn.textContent = idleLabel;
+      showResult("is-diff", "等了 12 秒没有拿到识别结果。**这是 WebKit 的已知问题：页面播放过音频之后，识别会静默失效**——不报错、也不结束。跟你的发音无关。\n如果一定要用自动识别，可以试：**刷新页面 → 先别按 🔊 → 直接按这个按钮**；另外系统「设置 → Siri 与搜索 → 聆听「嘿 Siri」」开着时也可能一直不返回结果。");
+      offerFallback("与其反复试，不如用这个——它在 iPhone 上一定能用：");
+    }, SPEECH_WATCHDOG_MS);
+
     rec.onresult = (e) => {
+      settled = true; clearTimeout(watchdog);
       const said = e.results[0][0].transcript;
       const pass = isSpeechMatch(said, expectedKo);
-      result.style.display = "block";
-      result.className = "speech-result-box " + (pass ? "is-pass" : "is-diff");
-      result.textContent = pass ? `✓ 识别到："${said}"` : `识别到的发音："${said}"（再试一次吧）`;
+      showResult(pass ? "is-pass" : "is-diff",
+        pass ? `✓ 识别到："${said}"` : `识别到的发音："${said}"（再试一次吧）`);
     };
-    rec.onerror = () => { result.style.display = "block"; result.className = "speech-result-box is-diff"; result.textContent = "语音识别失败，请再试一次。"; };
-    rec.onend = () => { btn.classList.remove("is-listening"); btn.textContent = "🎤 试着检测发音"; };
-    try { rec.start(); } catch (e) {}
+    rec.onerror = (e) => {
+      settled = true; clearTimeout(watchdog);
+      const code = (e && e.error) || "unknown";
+      /* no-speech is the one benign case — don't push the fallback for it */
+      showResult("is-diff", (SPEECH_ERROR_ZH[code] || "语音识别失败，请再试一次。") + `　（错误码：${code}）`);
+      if (code !== "no-speech" && code !== "aborted") offerFallback("识别用不了的话，改用这个：");
+    };
+    rec.onend = () => { clearTimeout(watchdog); btn.classList.remove("is-listening"); btn.textContent = idleLabel; };
+    /* Stop any 🔊 utterance still holding the audio session, then start
+       SYNCHRONOUSLY. Deferring start() behind a timer was tried and reverted:
+       it leaves the click's task chain, and Safari wants recognition started
+       from the user gesture — the "fix" for iOS would have broken the desktop
+       path that currently works. */
+    speechReleaseAudioSession();
+    try {
+      rec.start();
+    } catch (err) {
+      settled = true; clearTimeout(watchdog);
+      btn.classList.remove("is-listening"); btn.textContent = idleLabel;
+      showResult("is-diff", `无法启动语音识别：${(err && err.message) || err}`);
+      offerFallback("改用录音自评：");
+    }
   });
-  wrap.appendChild(btn); wrap.appendChild(result);
+  wrap.appendChild(btn); wrap.appendChild(result); wrap.appendChild(fallbackSlot);
   return wrap;
 }
 
@@ -30913,13 +31061,12 @@ document.getElementById("stats-back-btn").addEventListener("click", showDashboar
 function showStatsScreen() { showScreen("screen-stats"); initStatsScreen(); saveLastPosition({ screen: "stats" }); }
 function initStatsScreen() {
   const progress = getProgress();
-  const totalLessons = getAllLessonsFlat().length;
   document.getElementById("stat-tiles-row").innerHTML = `
     <div class="stat-tile"><div class="stat-tile-num">${progress.completedLessons.length}</div><div class="stat-tile-label">已完成课数</div></div>
     <div class="stat-tile"><div class="stat-tile-num">🔥${getCurrentStreak()}</div><div class="stat-tile-label">连续复习天数</div></div>
     <div class="stat-tile"><div class="stat-tile-num">${Object.keys(getReviewState()).length}</div><div class="stat-tile-label">复习卡片数</div></div>`;
   renderHeatmap();
-  renderAchievements(totalLessons, progress);
+  renderAchievements();
 }
 function renderHeatmap() {
   const grid = document.getElementById("heatmap-grid");
@@ -30934,16 +31081,131 @@ function renderHeatmap() {
     grid.appendChild(cell);
   }
 }
-function renderAchievements(totalLessons, progress) {
-  const list = [
-    { id: "first", label: "🎉 完成第一课", earned: progress.completedLessons.length >= 1 },
-    { id: "five", label: "⭐ 完成5课", earned: progress.completedLessons.length >= 5 },
-    { id: "m1", label: "🏆 发音模块(M1)完成", earned: (LEVELS[0].modules[0].lessonIds).every(id => progress.completedLessons.includes(id)) },
-    { id: "streak3", label: "🔥 连续复习3天", earned: getCurrentStreak() >= 3 }
-  ];
-  const wrap = document.getElementById("achievements-list");
-  wrap.innerHTML = "";
-  list.forEach(a => { const chip = document.createElement("span"); chip.className = "achievement-chip" + (a.earned ? " is-earned" : ""); chip.textContent = a.label; wrap.appendChild(chip); });
+/* ---------- Achievements (computed live, nothing persisted) ----------
+   Same system as the Spanish site's computeAchievements(): every badge is a
+   { icon, name, unlocked, progressText } object, LOCKED ONES INCLUDED, so the
+   grid doubles as a "what is left" list rather than a trophy shelf.
+
+   Two counters this needs already exist in the SRS data and did NOT have to be
+   added: recordReviewRating() has always pushed { date, rating } onto
+   record.history, so both the cumulative review count and the retention rate
+   are derivable. Deriving beats a new persisted counter here — it works
+   retroactively on review history the learner already has, and it cannot drift
+   out of sync with the thing it is counting. */
+function getTotalReviewCount() {
+  return Object.values(getReviewState())
+    .reduce((sum, r) => sum + ((r.history && r.history.length) || 0), 0);
+}
+/* Percentage of all ratings ever given that were "good" or "easy".
+   null (not 0) when there is no review history at all — "no data" and "0%" are
+   different things and the badge text distinguishes them. */
+function getRetentionStats() {
+  const state = getReviewState();
+  let good = 0, total = 0;
+  Object.values(state).forEach(record => {
+    (record.history || []).forEach(h => {
+      total++;
+      if (h.rating === "good" || h.rating === "easy") good++;
+    });
+  });
+  return total === 0 ? null : Math.round((good / total) * 100);
+}
+
+function computeAchievements() {
+  const completedSet = new Set(getProgress().completedLessons);
+  const badges = [];
+
+  /* 1. one badge per CEFR level, driven off getAllLessonsFlat() */
+  const flat = getAllLessonsFlat();
+  LEVELS.forEach(level => {
+    const lessons = flat.filter(l => l.level === level.id);
+    if (lessons.length === 0) return; /* level not authored yet — nothing to unlock */
+    const done = lessons.filter(l => completedSet.has(l.id)).length;
+    badges.push({
+      icon: "🏆",
+      name: `完成 ${level.id} 全部课程`,
+      unlocked: done === lessons.length,
+      progressText: done === lessons.length ? "已完成" : `还需完成 ${lessons.length - done} 课解锁`
+    });
+  });
+
+  /* 2. streak milestones */
+  const streak = getCurrentStreak();
+  [[7, "连续学习 7 天"], [30, "连续学习 30 天"]].forEach(([target, name]) => {
+    badges.push({
+      icon: "🔥", name,
+      unlocked: streak >= target,
+      progressText: streak >= target ? "已完成" : `还需连续学习 ${target - streak} 天解锁`
+    });
+  });
+
+  /* 3. cumulative review milestones */
+  const totalReviews = getTotalReviewCount();
+  [[100, "完成 100 次 Review"], [500, "完成 500 次 Review"]].forEach(([target, name]) => {
+    badges.push({
+      icon: "🗂️", name,
+      unlocked: totalReviews >= target,
+      progressText: totalReviews >= target ? "已完成" : `还需完成 ${target - totalReviews} 次 Review 解锁`
+    });
+  });
+
+  /* 4. writing milestones — 26 lessons carry a writingTask, so this applies.
+        "Done" means the lesson was marked complete, same proxy the Spanish site
+        uses: the task itself is an open textarea with nothing to auto-grade. */
+  const writingLessons = Object.values(LESSONS).filter(l => l.writingTask);
+  const writingDone = writingLessons.filter(l => completedSet.has(l.id)).length;
+  badges.push({
+    icon: "✍️", name: "完成第一篇写作任务",
+    unlocked: writingDone >= 1,
+    progressText: writingDone >= 1 ? "已完成" : "还需完成 1 篇写作任务解锁"
+  });
+  badges.push({
+    icon: "✍️", name: `完成全部 ${writingLessons.length} 篇写作任务`,
+    unlocked: writingLessons.length > 0 && writingDone === writingLessons.length,
+    progressText: writingDone === writingLessons.length ? "已完成" : `还需完成 ${writingLessons.length - writingDone} 篇写作任务解锁`
+  });
+
+  /* 5. retention */
+  const retention = getRetentionStats();
+  badges.push({
+    icon: "🎯", name: "Retention 首次达到 80% 以上",
+    unlocked: retention !== null && retention >= 80,
+    progressText: retention === null ? "还没有复习记录"
+      : retention >= 80 ? "已完成" : `当前 ${retention}%，还差 ${80 - retention}% 解锁`
+  });
+
+  return badges;
+}
+
+/* In-memory only (not persisted) — which badge names were unlocked as of the
+   previous render, purely to detect "just unlocked this visit" for the pop
+   animation. Resets on every page load, on purpose. */
+let previousUnlockedBadges = new Set();
+
+function renderAchievements() {
+  const container = document.getElementById("achievements-list");
+  container.innerHTML = "";
+  const badges = computeAchievements();
+  const nowUnlocked = new Set();
+
+  badges.forEach(b => {
+    const isNew = b.unlocked && !previousUnlockedBadges.has(b.name);
+    if (b.unlocked) nowUnlocked.add(b.name);
+
+    const el = document.createElement("div");
+    el.className = "achievement-badge" + (b.unlocked ? "" : " is-locked") + (isNew ? " is-newly-unlocked" : "");
+    /* built as nodes rather than the Spanish site's innerHTML template — same
+       classes and same structure, but this file's convention is never to
+       interpolate strings into innerHTML */
+    const icon = document.createElement("div"); icon.className = "achievement-badge-icon"; icon.textContent = b.icon;
+    const name = document.createElement("div"); name.className = "achievement-badge-name"; name.textContent = b.name;
+    const prog = document.createElement("div"); prog.className = "achievement-badge-progress"; prog.textContent = b.progressText;
+    el.appendChild(icon); el.appendChild(name); el.appendChild(prog);
+    if (isNew) el.addEventListener("animationend", () => el.classList.remove("is-newly-unlocked"), { once: true });
+    container.appendChild(el);
+  });
+
+  previousUnlockedBadges = nowUnlocked;
 }
 
 /* ---------------------------------------------------------------------

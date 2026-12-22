@@ -1,55 +1,76 @@
-const CACHE_NAME = "kj-shell-v2";
-const APP_SHELL = ["./index.html", "./manifest.webmanifest", "./"];
+/* 2026-12：缓存升到 v3，APP_SHELL 加入新增的 css/js。
+   只清理本应用自己的旧缓存（kj-shell-*），不碰同源下其他应用的缓存。
+   新增静态文件时：把路径加进 APP_SHELL，并把版本号 +1。 */
+const CACHE_PREFIX = "kj-shell-";
+const CACHE_NAME = CACHE_PREFIX + "v11";
+const APP_SHELL = [
+  "./", "./index.html", "./manifest.webmanifest",
+  "./css/kj-upgrade.css",
+  "./js/kj-core.js",
+  "./js/content-foundations.js",
+  "./js/content-grammar.js", "./js/content-grammar-a1.js", "./js/content-grammar-a1b.js", "./js/content-grammar-a2a.js", "./js/content-grammar-a2b.js", "./js/content-a0-topup.js", "./js/content-b1-topup.js", "./js/content-b2-topup.js", "./js/content-c1-topup.js", "./js/content-c2-topup.js",
+  "./js/content-honorific.js",
+  "./js/content-confusables.js",
+  "./js/content-business.js",
+  "./js/content-listening.js",
+  "./js/content-topik.js", "./js/topik-paper-a.js", "./js/topik-paper-b.js", "./js/topik-paper-b2.js", "./js/topik-drill.js", "./js/topik-writing-bank.js", "./js/content-graduation.js", "./js/kj-graduation-v2.js", "./js/content-grammar-b1a.js", "./js/content-grammar-b1b.js", "./js/content-gap-a.js", "./js/content-gap-b1.js", "./js/content-gap-b2.js", "./js/content-gap-c1.js", "./js/content-gap-c2.js", "./js/content-gap-integ.js", "./js/content-explain-fix.js", "./js/grammar-census.js", "./js/content-grammar-a0gap.js", "./js/content-grammar-ab1gap.js", "./js/content-honorific-deep.js", "./js/content-honorific-drill.js", "./js/content-grammar-b2deep.js", "./js/content-grammar-c1c2deep.js", "./js/content-breakdown-a.js", "./js/content-vocab-a.js", "./js/content-grammar-eli5.js", "./js/kj-grammar-v2.js", "./js/content-audit.js", "./js/content-audit-items.js",
+  "./js/content-phrasebook.js",
+  "./js/kj-vocab.js",
+  "./js/kj-study.js",
+  "./js/kj-audit-v2.js",
+  "./js/content-review3-fix.js", "./js/content-vocab-base.js", "./js/content-vocab-a2.js", "./js/content-vocab-b1.js", "./js/content-vocab-b2.js", "./js/content-vocab-c1.js", "./js/content-vocab-c2.js", "./js/content-vocab-ex.js", "./js/content-grammar-sub.js", "./js/kj-grammar-sub.js", "./js/content-ibt-a.js", "./js/content-ibt-b.js", "./js/kj-ibt.js", "./js/content-worksims.js", "./js/kj-worksim.js", "./js/content-audio-links.js", "./js/kj-audio-lab.js", "./js/kj-corpus.js", "./js/kj-morph.js", "./js/kj-autobd.js", "./js/content-breakdown-reviewed-a.js", "./js/content-breakdown-reviewed-b.js", "./js/content-breakdown-reviewed-c.js", "./js/content-breakdown-reviewed-d.js", "./js/content-breakdown-reviewed-e.js"
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) =>
+      /* addAll is all-or-nothing; add one by one so a missing optional file
+         cannot block the whole offline shell from installing. */
+      Promise.all(APP_SHELL.map((u) => cache.add(u).catch(() => null)))
+    ).then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return; /* 外链（字体、外部资源）不拦截，失效也不阻断学习 */
 
-  // The HTML document is network-first: a cache-first shell means every edit to index.html
-  // stays invisible until the cache version is bumped, which is a bad surprise. Falling back
-  // to cache keeps offline mode working.
-  const isDocument =
+  /* HTML / JS / CSS 走 network-first：改了内容立刻生效，断网时回落到缓存。 */
+  const isShell =
     event.request.mode === "navigate" ||
     event.request.destination === "document" ||
-    new URL(event.request.url).pathname.endsWith(".html");
+    /\.(html|js|css)$/.test(url.pathname);
 
-  if (isDocument) {
+  if (isShell) {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+          if (res && res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {}); }
           return res;
         })
-        .catch(() => caches.match(event.request).then((cached) => cached || Response.error()))
+        .catch(() => caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || (event.request.mode === "navigate" ? caches.match("./index.html") : Response.error())))
     );
     return;
   }
 
-  // Everything else stays cache-first.
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
       return fetch(event.request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+          if (res && res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {}); }
           return res;
         })
-        .catch(() => cached);
+        .catch(() => cached || Response.error());
     })
   );
 });

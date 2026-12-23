@@ -54,7 +54,7 @@
       put({ ko: w.ko, zh: w.zh, rr: w.rr, note: w.note, ex: x && x[1] ? [x.concat(l.id)] : [], level: lessonLevel(l), lesson: l.id, topic: /^biz-/.test(l.id) ? "职场" : /^hon-/.test(l.id) ? "敬语" : "" }); }));
     (window.KJ_VOCAB_EXTRA || []).forEach(put);
     Object.entries(window.KJ_VOCAB_SENSES || {}).forEach(([ko, S]) => { const base = map.get(ko); if (!base) return; S.forEach((s, i) => { const id = i ? ko + "#" + (i + 1) : ko; if (!map.has(id)) map.set(id, { id, ko, sense: i + 1, zh: s[1], en: s[2], pos: s[0], level: ord(base.level) < 2 ? "A2" : base.level, lessons: [], topics: ["同形异义"], glosses: [], ex: [], form: false, lemma: "" }); }); });
-    map.forEach(e => { (EX[e.id] || []).forEach(x => { if (!e.ex.some(y => y[0] === x[0])) e.ex.push(x); }); });
+    map.forEach(e => { if (!e.colloc && (window.KJ_VOCAB_COLLOC || {})[e.id]) e.colloc = window.KJ_VOCAB_COLLOC[e.id]; (EX[e.id] || []).forEach(x => { if (!e.ex.some(y => y[0] === x[0])) e.ex.push(x); }); });
     DB = [...map.values()].sort((a, b) => ord(a.level) - ord(b.level)); BYID = map;
     return DB;
   }

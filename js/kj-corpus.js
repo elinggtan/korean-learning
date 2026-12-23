@@ -81,6 +81,8 @@
     (val("KJ_CONTRACTIONS") || []).forEach(r => r.forEach(x => { if (typeof x === "string") add("听力实验室", x, "", "contraction"); }));
     (val("KJ_PAYROLL_DECK") || []).forEach(x => add("职场模拟", x.example, "", "payroll"));
     (val("KJ_SIM_FOLLOWUPS") || []).forEach(x => { add("职场模拟", x.ko, x.zh, "sim"); add("职场模拟", x.model, "", "sim"); });
+    Object.values(window.KJ_DIAG_CARDS || {}).forEach(a => a.forEach(x => add("练习题", x[0], x[1], "diag-cards")));
+    (window.KJ_WS_EXTRA_LINES || []).forEach(l => add("职场模拟", l.ko, l.zh, l.id));
     (window.KJ_WORK_SIMS || []).forEach(s => s.turns.forEach(t => { add("职场模拟", t.ko, t.zh, s.id); add("职场模拟", t.model, t.modelZh, s.id); }));
     const topik = (q, w) => { add("TOPIK 解析依据句", q.key, "", w); (q.audio || []).forEach(a => add("TOPIK 听力原文", a[1], "", w)); if (q.text) add("TOPIK 阅读材料", q.text, "", w); };
     (window.KJ_TOPIK_PAPERS || []).forEach(p => {
@@ -99,6 +101,7 @@
     (window.KJ_TOPIK_WRITING_BANK || []).forEach(q => (q.models || []).forEach(m => add("TOPIK 写作范文", m[1], "", "wbank")));
     [window.KJ_GRADUATION, window.KJ_GRADUATION_V2, window.KJ_GRAD_RETEST, val("KJ_GRADUATION")].filter(Boolean).forEach(G => (Array.isArray(G) ? G : Object.values(G)).forEach(s => (s.tasks || []).forEach(t => add("毕业任务", t.model, "", s.id))));
     (window.KJ_VOCAB_EXTRA || []).forEach(v => (v.ex || []).forEach(x => add("词汇例句", x[0], x[1], v.ko)));
+    Object.keys(window.KJ_VOCAB_EX2 || {}).forEach(k => window.KJ_VOCAB_EX2[k].forEach(x => add("词汇例句", x[0], x[1], k))); /* 第四轮新写的例句也算进分母 */
     return list;
     function deepText(src, o, w) {
       (function walk(v, k) {

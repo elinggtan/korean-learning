@@ -33,6 +33,7 @@
     const sim = KJ_WS_RAW.find(x => x.id === params.id);
     if (!sim) return home();
     if (params.tab === "who") return who(sim);
+    if (params.tab === "extra" && (window.KJ_WS_EXTRA || {})[sim.id]) return extra(sim);
     if (params.lv) return run(sim, +params.lv);
     return detail(sim);
   });
@@ -61,6 +62,7 @@
     if (r.cur) body.appendChild(kjBtn(`⏯ 继续（${LV[r.cur.lv]}，第 ${r.cur.i + 1}/${sim.turns.length} 句）`, "kj-btn", () => kjOpen("kj-worksim", { id: sim.id, lv: r.cur.lv })));
     [1, 2, 3].forEach(lv => body.appendChild(kjBtn(LV[lv] + ((r.runs || []).some(x => x.lv === lv) ? "　✓ 做过" : ""), "kj-lesson-row", () => { const s = S(); rec(s, sim.id).cur = null; W(s); kjOpen("kj-worksim", { id: sim.id, lv }); })));
     body.appendChild(kjBtn("🧭 谁说、对谁、谁做、敬谁：辨别练习" + (r.who ? `　上次 ${r.who.ok}/${r.who.n}` : ""), "kj-lesson-row", () => kjOpen("kj-worksim", { id: sim.id, tab: "who" })));
+    if ((window.KJ_WS_EXTRA || {})[sim.id]) body.appendChild(kjBtn("🎯 加练：突然追问、复述数字、澄清、换对象说、会后邮件" + (retestDue(r) ? "　⏰ 该复测了" : ""), "kj-lesson-row", () => kjOpen("kj-worksim", { id: sim.id, tab: "extra" })));
     const last = (r.runs || []).slice(-1)[0];
     if (last) { const c2 = kjEl("div", "kj-card"); c2.appendChild(kjEl("div", "kj-h2", "上次的回答 · " + last.at)); last.ans.forEach((a, i) => { c2.appendChild(kjEl("div", "kj-ko", `${i + 1}. ${a.text || "（只口头回答）"}`)); c2.appendChild(kjEl("div", "kj-sub", a.ok ? "自评：说到了" : "自评：要再练")); }); body.appendChild(c2); }
   }
@@ -100,6 +102,24 @@
       fb.appendChild(row); mine.appendChild(fb);
     });
     mine.appendChild(show); body.appendChild(mine);
+  }
+  /* 第三轮做完三天后，再不看提示走一遍 */
+  const DAY = 864e5, lastL3 = r => (r.runs || []).filter(x => x.lv === 3).slice(-1)[0];
+  const retestDue = r => { const l = lastL3(r || {}), n = l && Date.parse(l.at); return !!(n && Date.now() - n >= 3 * DAY && (r.runs || []).filter(x => x.lv === 3).length < 2); };
+  window.kjWorkRetestDue = () => { const s = S(); return KJ_WS_RAW.filter(x => retestDue(s.workSims[x.id])).map(x => x.id); };
+  function extra(sim) {
+    const X = (window.KJ_WS_EXTRA || {})[sim.id], body = kjScreen("kj-worksim", sim.t, "加练：追问、复述、换说法、会后邮件", "这个情境", () => kjOpen("kj-worksim", { id: sim.id })); kjSavePos("kj-worksim", { id: sim.id, tab: "extra" });
+    body.appendChild(kjEl("div", "kj-note", "先自己说、自己写，再打开参考。参考只是一种说法。人名、金额、公司都是虚构的；没核实以前不答应退款或付款日期。"));
+    const card = (t, task, key, refs, rows) => { const c = kjEl("div", "kj-card"); c.appendChild(kjEl("div", "kj-h2", t)); (Array.isArray(task) ? task : [task]).forEach(x => c.appendChild(typeof x === "string" ? kjEl("div", "", x) : x));
+      const r = rec(S(), sim.id).extra || {}; c.appendChild(kjSimTextArea("我的回答（只存在本机）", r[key] || "", v => { const s = S(), q = rec(s, sim.id); (q.extra = q.extra || {})[key] = v; W(s); }, rows || 2));
+      const b = kjBtn("看参考", "check-btn", () => { b.remove(); refs.forEach(([lab, ko, zh]) => { if (lab) c.appendChild(kjEl("div", "kj-sub", lab)); const d = kjEl("div", "kj-ko kj-pre", ko); if (!/\n/.test(ko)) d.appendChild(makeSpeakButton(ko)); c.appendChild(d); c.appendChild(kjEl("div", "kj-sub", zh)); }); }); c.appendChild(b); body.appendChild(c); };
+    const heard = kjBtn("🔊 听对方追问（合成语音）", "kj-btn", () => kjSound.play(X.f[0])), show = kjBtn("看文字", "kj-btn kj-btn-ghost", () => { show.replaceWith(kjEl("div", "kj-ko", X.f[0] + "　" + X.f[1])); });
+    card("① 突然追问（没有提示）", ["对方多问了一句。先听，马上口头回答。", heard, show], "f", [["", X.fm[0], X.fm[1]]]);
+    const np = kjBtn("🔊 听一遍（合成语音）", "kj-btn", () => kjSound.play(X.n[0])); card("② 复述金额、数量和时间", ["听完用自己的话复述，关键数字一个都不能错。", np], "n", [["要抓住：" + X.n[2], X.n[0], X.n[1]]]);
+    card("③ 没听清，请对方澄清", "只问你没把握的那一点，不要说“再说一遍全部”。中文意思：" + X.c[1], "c", [["", X.c[0], X.c[1]]]);
+    card("④ 同一个意思，换说话对象", ["对同事：" + X.p[1], "对经理：" + X.b[1]], "pb", [["对同事（해요体）", X.p[0], X.p[1]], ["对经理（합쇼体）", X.b[0], X.b[1]]], 3);
+    card("⑤ 会后邮件", "写清楚：主题、现在的情况、谁做什么、什么时候。没确认的事要写明没确认。", "m", [["", X.m[0], X.m[1]]], 6);
+    const r = rec(S(), sim.id), c = kjEl("div", "kj-card"); c.appendChild(kjEl("div", "kj-h2", "⑥ 三天后复测")); c.appendChild(kjEl("div", "", retestDue(r) ? "到时间了。不看笔记，直接走第 3 轮。" : lastL3(r) ? "第 3 轮已做过。三天后再走一遍，看还说不说得出来。" : "先做完第 3 轮，三天后这里会提醒你复测。")); if (retestDue(r)) c.appendChild(kjBtn("开始复测", "check-btn", () => { const s = S(); rec(s, sim.id).cur = null; W(s); kjOpen("kj-worksim", { id: sim.id, lv: 3 }); })); body.appendChild(c);
   }
   function who(sim) {
     const body = kjScreen("kj-worksim", "누가 · 누구에게", "谁说、对谁、谁做、敬谁", "这个情境", () => kjOpen("kj-worksim", { id: sim.id }));

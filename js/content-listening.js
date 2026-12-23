@@ -206,8 +206,8 @@ const KJ_CONTRACTIONS = [
     let loopOn = false, loopTimer = null;
     const loopBtn = kjBtn("🔁 单句循环：关", "kj-btn kj-btn-ghost", () => {
       loopOn = !loopOn; loopBtn.textContent = "🔁 单句循环：" + (loopOn ? "开" : "关");
-      clearTimeout(loopTimer); if (window.speechSynthesis) speechSynthesis.cancel();
-      const tick = () => { if (!loopOn || !document.body.contains(loopBtn)) return; const u = new SpeechSynthesisUtterance(target); u.lang = "ko-KR"; u.rate = rate(); const v = pickKoreanVoice(); if (v) u.voice = v; u.onend = () => { loopTimer = setTimeout(tick, 1200); }; speechSynthesis.speak(u); };
+      clearTimeout(loopTimer); kjSound.stop();
+      const tick = () => { if (!loopOn || !document.body.contains(loopBtn)) return; kjSound.play(target, { rate: rate(), quiet: true, onfail: () => { loopOn = false; loopBtn.textContent = "🔁 单句循环：关"; showToast("没有韩语声音，不能循环。"); } }).then(r => { if (r === "end") loopTimer = setTimeout(tick, 1200); }); };
       if (loopOn) tick();
     });
     row.appendChild(loopBtn); c4.appendChild(row);
@@ -261,10 +261,7 @@ const KJ_CONTRACTIONS = [
     body.appendChild(c7);
   }
   function playSeq(list, btn) {
-    if (!window.speechSynthesis) { showToast("此浏览器不支持语音合成。"); return; }
-    speechSynthesis.cancel(); let i = 0;
-    const next = () => { if (i >= list.length) { btn && btn.classList.remove("is-speaking"); return; } const u = new SpeechSynthesisUtterance(list[i++]); u.lang = "ko-KR"; u.rate = rate(); const v = pickKoreanVoice(); if (v) u.voice = v; u.onend = () => setTimeout(next, 600); u.onerror = () => btn && btn.classList.remove("is-speaking"); speechSynthesis.speak(u); };
-    btn && btn.classList.add("is-speaking"); next();
+    kjSound.seq(list, { btn, rate: rate(), gap: 0.6 });
   }
 
   /* ---------- 缩约音 ---------- */

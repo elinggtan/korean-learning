@@ -5,7 +5,8 @@
    · 清除浏览器网站数据会删掉这里的音频；学习备份 JSON 不含音频文件。
    ===================================================================== */
 (function () {
-  const DB = "kj-audio", TARGET = 128;
+  /* 自动测试用另一个库名，不碰使用者的音频 */
+  const DB = (location.hostname === "localhost" && sessionStorage.getItem("kjTestDb")) || "kj-audio";
   let dbp = null;
   function open() {
     if (dbp) return dbp;
@@ -31,6 +32,7 @@
     addRec: r => tx(["recs"], "readwrite", t => { t.objectStore("recs").put(r); }),
     delRec: id => tx(["recs"], "readwrite", t => { t.objectStore("recs").delete(id); })
   };
+  ["add", "save", "del"].forEach(k => { const f = A[k]; A[k] = (...a) => f(...a).then(r => { if (window.kjSound) kjSound.dirty(); return r; }); });
   const VOICE = { unknown: "还没确认", human: "真人录音", tts: "合成语音" };
   const LIC = { unknown: "没填", own: "自己录的", licensed: "有许可（如公共许可、CC）", personal: "自己购买 / 仅个人学习" };
   const okFile = f => /\.(mp3|wav|m4a)$/i.test(f.name) || /^audio\/(mpeg|mp3|wav|x-wav|wave|mp4|x-m4a|m4a)$/.test(f.type);
@@ -47,7 +49,7 @@
   window.kjAudioCounts = clips => {
     const links = KJ_AUDIO_LINKS.filter(l => l.status === "ok");
     const human = clips.filter(c => c.voice === "human").length;
-    return { licensed: 0, links: links.length, linkTasks: links.reduce((n, l) => n + l.units.length, 0), imported: clips.length, importedHuman: human, tts: KJ_LISTEN_TRACKS.length, target: TARGET, missing: Math.max(0, TARGET - human) };
+    return { licensed: 0, links: links.length, linkTasks: links.reduce((n, l) => n + l.units.length, 0), imported: clips.length, importedHuman: human, tts: KJ_LISTEN_TRACKS.length };
   };
 
   /* 세종한국어 1A 官方文件名：SJ_S_1A_课号_段号.mp3。课号 00 = 目录里的「입문 한글을 배워요」，只定等级，不绑课 */
@@ -67,7 +69,7 @@
     return { src: L.id, licence: "licensed", lesson: u && LESSONS[u[1]] ? u[1] : "", level: u ? kjClipLevel(u[1]) : "A0", title: (n ? `旧版 1 第 ${n} 课 ${u[0]} · ${part}` : "旧版 1 预备篇 예비편") + ` · Track ${m[1]}` };
   };
 
-  kjRegisterRoute("kj-audio", p => { p = p || {}; live++; dropUrl(); return p.clip ? clipPage(p.clip) : home(p); });
+  kjRegisterRoute("kj-audio", p => { p = p || {}; live++; dropUrl(); return p.clip ? clipPage(p.clip, p.from) : home(p); });
   function fail(body, e) {
     const m = e && e.name === "QuotaExceededError" ? "浏览器的存储空间不够，没有存进去。删掉几段再试。" : e && e.message === "no-idb" ? "这个浏览器不支持本机音频库。" : "本机音频库打不开。无痕模式或禁用网站数据时会这样；换成普通窗口再试。";
     body.appendChild(kjEl("div", "kj-wrong-sent", m));
@@ -79,37 +81,16 @@
     const n = kjEl("div", "zone-intro");
     setRichText(n, "站内自带的听力都是**合成语音**。真人材料要从官方页面取得，或导入你自己有权使用的音频。\n\n音频只存在这台设备的浏览器里，不上传。**清除网站数据会一起删掉**，学习备份也不含音频，请保留原文件。");
     body.appendChild(n);
+    body.appendChild(kjBtn("🗺 免费听力安排：每一级先听什么", "kj-btn", () => kjOpen("kj-audio-plan"))); body.appendChild(kjBtn("📚 教材音频管理：下载清单、批量修改、完整备份", "check-btn", () => kjOpen("kj-audio-books"))); body.appendChild(kjBtn("🔊 声音设置与发音检查", "kj-btn kj-btn-ghost", () => kjOpen("kj-sound")));
     const cnt = kjEl("div", "kj-card"); body.appendChild(cnt);
-    const add = kjEl("div", "kj-card"); body.appendChild(add); add.appendChild(kjEl("div", "kj-h2", "导入音频（MP3 / WAV / M4A，可多选）"));
-    let lesson = p.lesson || "", src = p.src || "";
-    add.appendChild(field("绑定到哪一课（可以以后再改）", select([["", "先不绑定"]].concat(lessons().map(l => [l.id, lessonName(l.id)])), lesson, v => { lesson = v; })));
-    add.appendChild(field("来源", select([["", "自己的文件"]].concat(KJ_AUDIO_LINKS.map(l => [l.id, l.title])), src, v => { src = v; })));
-    const inp = document.createElement("input"); inp.type = "file"; inp.multiple = true; inp.accept = ".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4"; inp.setAttribute("aria-label", "选择音频文件"); add.appendChild(inp);
-    add.appendChild(kjEl("div", "kj-sub", "《세종한국어 1A》和《세종한국어 1》的官方文件可以一次全选：不用改文件名，会自动绑定到对应课程。"));
-    add.appendChild(kjEl("div", "kj-note", "不要导入有真实同事或员工个人信息的录音。"));
-    const msg = kjEl("div", "kj-sub", ""); add.appendChild(msg);
-    inp.addEventListener("change", async () => {
-      const fs = [...inp.files]; let ok = 0, auto = 0; const bad = [], dup = []; let err = null;
-      const have = await A.clips().catch(() => []);
-      for (const f of fs) {
-        if (!okFile(f) || !f.size) { bad.push(f.name); continue; }
-        if (have.some(c => c.name === f.name && c.size === f.size)) { dup.push(f.name); continue; }
-        const L = KJ_AUDIO_LINKS.find(l => l.id === src);
-        const meta = { id: uid("c"), name: f.name, size: f.size, lesson, level: lesson ? kjClipLevel(lesson) : "", src, srcNote: "", licence: L && /^sj1/.test(L.id) ? "licensed" : "unknown", voice: "unknown", script: "", segs: [], log: [], at: kjToday() };
-        const S = window.kjSejongFile(f.name) || window.kjSejong1File(f.name, f.size); if (S) { const keep = lesson; Object.assign(meta, S); if (keep) { meta.lesson = keep; meta.level = kjClipLevel(keep); } auto++; }
-        try { await A.add(meta, f); have.push(meta); ok++; } catch (e) { err = e; break; }
-      }
-      inp.value = ""; if (live !== my) return;
-      await list();
-      msg.textContent = `存好 ${ok} 段。` + (auto ? `其中 ${auto} 段认出是世宗教材官方音频，已自动填好来源、许可和对应课程。` : "") + (dup.length ? `已经有了，跳过：${dup.join("、")}。` : "") + (bad.length ? `格式不支持，没有导入：${bad.join("、")}` : "");
-      if (err) fail(add, err);
-    });
+    const lesson = p.lesson || "";
+    body.appendChild(kjAudioImportCard(() => list(), { lesson, src: p.src || "" }));
     const lib = kjEl("div", ""); body.appendChild(lib);
     async function list() {
       let clips; try { clips = await A.clips(); } catch (e) { if (live === my) fail(lib, e); return; }
       if (live !== my) return;
       const c = window.kjAudioCounts(clips); cnt.innerHTML = ""; cnt.appendChild(kjEl("div", "kj-h2", "现在有多少（分开计算）"));
-      [["站内自带、已获许可的真人音频", c.licensed], ["核实过的官方页面（附逐课任务）", `${c.links} 个页面，${c.linkTasks} 个任务`], ["你导入的音频", `${c.imported} 段，其中标记为真人 ${c.importedHuman} 段`], ["站内合成语音（不算真人）", `${c.tts} 段`], [`离目标 ${TARGET} 段真人音频还差`, c.missing]].forEach(([a, b]) => { const r = kjEl("div", "kj-au-count"); r.appendChild(kjEl("span", "", a)); r.appendChild(kjEl("b", "", String(b))); cnt.appendChild(r); });
+      [["站内自带、已获许可的真人音频", c.licensed], ["核实过的官方页面（附逐课任务）", `${c.links} 个页面，${c.linkTasks} 个任务`], ["你导入的音频", `${c.imported} 段，其中标记为真人 ${c.importedHuman} 段`], ["站内合成语音（不算真人）", `${c.tts} 段`]].forEach(([a, b]) => { const r = kjEl("div", "kj-au-count"); r.appendChild(kjEl("span", "", a)); r.appendChild(kjEl("b", "", String(b))); cnt.appendChild(r); });
       lib.innerHTML = ""; lib.appendChild(kjEl("div", "kj-h2", "我的音频"));
       if (!clips.length) lib.appendChild(kjEl("div", "review-empty-box", "还没有。先从下面的官方页面下载，再在上面导入。"));
       const by = {}; clips.sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true })).forEach(k => (by[k.level || "未绑定"] = by[k.level || "未绑定"] || []).push(k));
@@ -128,13 +109,13 @@
   }
   window.kjClipLevel = id => { const m = /^(a0|a1|a2|b1|b2|c1|c2)\b/i.exec(id); return m ? m[1].toUpperCase() : /^h/.test(id) ? "A2" : "B1"; };
 
-  async function clipPage(id) {
-    const my = live, body = kjScreen("kj-audio", "듣기 연습", "精听一段音频", "真人听力", () => kjOpen("kj-audio"));
-    kjSavePos("kj-audio", { clip: id });
+  async function clipPage(id, from) {
+    const back = LESSONS[from] ? from : null, my = live, body = kjScreen("kj-audio", "듣기 연습", "精听一段音频", back ? LESSONS[back].titleZh : "真人听力", () => back ? showLessonScreen(back) : kjOpen("kj-audio"));
+    kjSavePos("kj-audio", { clip: id, from: back || undefined });
     let c, f; try { c = await A.clip(id); f = await A.file(id); } catch (e) { if (live === my) fail(body, e); return; }
     if (live !== my) return;
     if (!c || !f) { body.appendChild(kjEl("div", "review-empty-box", "这段音频不在了，可能网站数据被清除过。请用原文件重新导入。")); return; }
-    const save = () => A.save(c).catch(e => fail(body, e));
+    const save = () => A.save(c).then(() => window.kjSound && kjSound.rebuild()).catch(e => fail(body, e));
     const note = (kind, x) => { c.log.push(Object.assign({ at: kjToday(), kind }, x || {})); c.log = c.log.slice(-200); save(); };
     body.appendChild(kjEl("div", "kj-h2", c.title || c.name)); if (c.title) body.appendChild(kjEl("div", "kj-sub", c.name));
     /* 播放器 */
@@ -147,7 +128,7 @@
     au.addEventListener("play", () => { if (!counted) { counted = true; note("听"); } });
     au.addEventListener("timeupdate", () => { if (live !== my) { au.pause(); return; } if (b != null && au.currentTime >= b) { if (loop) au.currentTime = a; else { au.pause(); au.currentTime = a; } } });
     const r1 = kjEl("div", "kj-row"); card.appendChild(r1);
-    [0.6, 0.75, 0.9, 1, 1.2].forEach(r => { const x = kjBtn(r + "×", "scene-tab" + (r === 1 ? " is-active" : ""), () => { au.playbackRate = r; r1.querySelectorAll(".scene-tab").forEach(y => y.classList.remove("is-active")); x.classList.add("is-active"); }); r1.appendChild(x); });
+    [0.5, 0.75, 0.9, 1, 1.25].forEach(r => { const x = kjBtn(r + "×", "scene-tab" + (r === 1 ? " is-active" : ""), () => { au.playbackRate = r; r1.querySelectorAll(".scene-tab").forEach(y => y.classList.remove("is-active")); x.classList.add("is-active"); }); r1.appendChild(x); });
     const r2 = kjEl("div", "kj-row"); card.appendChild(r2);
     r2.appendChild(kjBtn("退 3 秒", "scene-tab", () => { au.currentTime = Math.max(0, au.currentTime - 3); }));
     r2.appendChild(kjBtn("设 A", "scene-tab", () => { a = au.currentTime; b = null; loop = false; show(); }));
@@ -165,11 +146,18 @@
         const w = kjEl("div", "kj-au-seg"); const h = kjEl("div", "kj-row"); h.appendChild(kjBtn(`▶ ${i + 1}. ${fmt(s.a)} – ${fmt(s.b)}`, "kj-btn kj-btn-ghost", () => { a = s.a; b = s.b; loop = false; au.currentTime = a; au.play(); show(); }));
         h.appendChild(kjBtn("循环", "scene-tab", () => { a = s.a; b = s.b; loop = true; au.currentTime = a; au.play(); show(); }));
         h.appendChild(kjBtn("删掉这句", "kj-link", () => { c.segs.splice(i, 1); save(); segs(); })); w.appendChild(h);
-        w.appendChild(kjSimTextArea("听写", s.dict, v => { s.dict = v; save(); }, 1)); w.appendChild(kjSimTextArea("官方原文（可不填）", s.text, v => { s.text = v; save(); }, 1));
+        w.appendChild(kjSimTextArea("听写", s.dict, v => { s.dict = v; save(); }, 1)); w.appendChild(kjSimTextArea("官方原文（可不填；句号、问号照原文写）", s.text, v => { if (v !== s.text && s.use) { s.use = s.checked = s.toneOk = false; w.querySelectorAll("input[type=checkbox]").forEach(x => { x.checked = false; }); showToast("原文改过了，请重新核对后再勾选。"); } s.text = v; save(); }, 1));
         const out = kjEl("div", "kj-ko kj-diff"); w.appendChild(kjBtn("对照", "check-btn", () => {
           out.innerHTML = ""; if (!(s.text || "").trim()) { showToast("没有原文，没法对照。"); return; }
           const d = window.kjDiffSyl(s.text, s.dict || ""); d.parts.forEach(([k, ch]) => out.appendChild(kjEl("span", "kj-d-" + k, ch))); out.appendChild(kjEl("div", "kj-sub", `音节吻合 ${d.score}%（只比较文字，不评发音）`)); note("听写", { seg: i + 1, score: d.score });
-        })); w.appendChild(out); sg.appendChild(w);
+        })); w.appendChild(out);
+        const use = document.createElement("label"), cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!s.use; use.className = "kj-sub"; use.appendChild(cb); use.appendChild(document.createTextNode(" 我核对过：这段录音和上面的原文逐字相同。站内遇到同一句时用它播放"));
+        cb.addEventListener("change", () => { if (cb.checked && !(s.text || "").trim()) { cb.checked = false; showToast("先填原文，再勾选。"); return; } if (cb.checked && window.kjSound && !kjSound.segOK(s)) { cb.checked = false; showToast("这一段比这句话长太多，里面应该还有别的句子。先把 A、B 缩到只剩这一句。"); return; } s.use = cb.checked; s.checked = cb.checked; save(); }); w.appendChild(use);
+        const more = document.createElement("details"); more.appendChild(Object.assign(document.createElement("summary"), { textContent: "语气和其他绑定" }));
+        more.appendChild(field("语气", select([["", "按原文的标点"], ["s", "陈述（句尾往下）"], ["q", "疑问（句尾往上）"], ["e", "感叹 / 请求"]], s.tone || "", v => { s.tone = v; s.toneOk = false; tk.checked = false; save(); })));
+        const tl = document.createElement("label"), tk = document.createElement("input"); tk.type = "checkbox"; tk.checked = !!s.toneOk; tl.className = "kj-sub"; tl.appendChild(tk); tl.appendChild(document.createTextNode(" 我听过：句尾的升降很清楚，可以用来考听语调")); tk.addEventListener("change", () => { s.toneOk = tk.checked; save(); }); more.appendChild(tl);
+        more.appendChild(kjSimTextArea("也用于这些写法（一行一句，语气要相同）", (s.also || []).join("\n"), v => { const l = v.split("\n").map(x => x.trim()).filter(Boolean), me = s.tone || kjSound.parse(s.text).tone, bad = l.filter(x => { const p = kjSound.parse(x); return !kjSound.sameTone(p.tone, me, p.body); }); s.also = l.filter(x => !bad.includes(x)); if (bad.length) showToast("语气不同，没有绑定：" + bad.join("、")); save(); }, 2));
+        w.appendChild(more); sg.appendChild(w);
       });
     }
     segs();

@@ -32,7 +32,7 @@
     if (params.tab === "check" && paper(params.paper)) return check(params);
     return home();
   });
-  let ticker = null; const stop = () => { clearInterval(ticker); ticker = null; if (window.speechSynthesis) speechSynthesis.cancel(); };
+  let ticker = null; const stop = () => { clearInterval(ticker); ticker = null; kjSound.stop(); };
 
   function home() {
     const body = kjScreen("kj-ibt", "TOPIK II IBT", "机考练习（原创非官方题）", "TOPIK 备考中心", () => kjOpen("kj-topik", { tab: "home", resume: false }));
@@ -85,7 +85,7 @@
     const answered = i => (secId === "writing" ? Object.keys(a.writing).some(k => k.startsWith(units[i].n + "-") && a.writing[k].trim()) : units[i].qs.every(q => a.ans[`${secId}-${q.n}`] != null));
     const nav = kjEl("div", "kj-ibt-nav"); body.appendChild(nav);
     function drawNav() { nav.innerHTML = ""; units.forEach((u, i) => { const lab = secId === "writing" ? String(u.n) : u.qs.map(q => q.n).join("·"); const b = kjBtn(lab, "kj-ibt-dot" + (i === a.pos ? " is-cur" : "") + (answered(i) ? " is-done" : "") + (a.flag[secId + i] ? " is-flag" : ""), () => go(i)); b.setAttribute("aria-label", `第 ${lab} 题，${answered(i) ? "已答" : "未答"}${a.flag[secId + i] ? "，已标记" : ""}`); nav.appendChild(b); }); }
-    function go(i) { if (window.speechSynthesis) speechSynthesis.cancel(); a.pos = i; save(); draw(); window.scrollTo(0, 0); }
+    function go(i) { kjSound.stop(); a.pos = i; save(); draw(); window.scrollTo(0, 0); }
     function draw() {
       main.innerHTML = ""; const u = units[a.pos]; const c = kjEl("div", "kj-card"); main.appendChild(c);
       if (secId === "writing") writing(c, u, a, save, drawNav);
@@ -112,8 +112,7 @@
     draw(); tick(); ticker = setInterval(tick, 500);
   }
   function play(lines, done) {
-    if (!window.speechSynthesis) return done(); speechSynthesis.cancel(); let i = 0;
-    const next = () => { if (i >= lines.length) return done(); const u = new SpeechSynthesisUtterance(lines[i++]); u.lang = "ko-KR"; u.rate = 0.95; const v = pickKoreanVoice(); if (v) u.voice = v; u.onend = () => setTimeout(next, 450); u.onerror = done; speechSynthesis.speak(u); }; next();
+    kjSound.seq(lines, { exam: true, quiet: true, plain: true, rate: 0.95, gap: 0.45, onfail: () => done() }).then(r => { if (r === "end") done(); });
   }
   const count = t => [...String(t || "").replace(/\r?\n/g, "")].length;
   function writing(c, w, a, save, nav) {
@@ -141,8 +140,8 @@
     if (h.auto.length) c.appendChild(kjEl("div", "kj-note", "时间到自动交的科目：" + h.auto.map(x => SEC(x).label).join("、"))); if (h.textFallback) c.appendChild(kjEl("div", "kj-note", "听力有部分改看了原文，听力结果不能代表听力水平。"));
     Object.entries(h.types).forEach(([k, [ok, n]]) => { const [sec, t] = k.split(":"); c.appendChild(kjEl("div", "kj-sub", `${sec === "listening" ? "听力" : "阅读"} · ${TYPE[t]}：${ok}/${n}`)); }); body.appendChild(c);
     h.sections.filter(x => x !== "writing").forEach(sec => { body.appendChild(kjEl("div", "kj-h2", SEC(sec).label + " 逐题解析")); p[sec].forEach(g => { const d = document.createElement("details"); d.className = "kj-card"; const bad = g.qs.filter(q => h.wrong.some(w => w.sec === sec && w.n === q.n)); d.appendChild(Object.assign(document.createElement("summary"), { textContent: `${g.qs.map(q => q.n).join("、")}　${bad.length ? "❌ 错 " + bad.map(q => q.n).join("、") : "✓"}` }));
-      const m = kjEl("div", "kj-ko kj-pre", plain(g)); if (sec === "listening") m.appendChild(makeSpeakButton(spoken(g).join(" "))); d.appendChild(m); d.appendChild(kjEl("div", "kj-sub", g.zh));
+      const m = kjEl("div", "kj-ko kj-pre", plain(g)); if (sec === "listening") m.appendChild(makeSpeakButton(spoken(g).join(" "))); d.appendChild(m); d.appendChild(kjEl("div", "kj-sub", g.zh)); { const bl = kjBreakdownList(plain(g)); if (bl) d.appendChild(bl); }
       g.qs.forEach(q => { const w = h.wrong.find(x => x.sec === sec && x.n === q.n); d.appendChild(kjEl("div", "exercise-prompt", `${q.n}. ${q.stem}`)); d.appendChild(kjEl("div", "", `${w ? "你选：" + (w.got == null ? "没答" : q.opts[w.got]) + "\n" : ""}正确：${q.opts[q.ans]}`)); d.appendChild(kjEl("div", "kj-note", q.ex)); }); body.appendChild(d); }); });
-    if (h.sections.includes("writing")) { body.appendChild(kjEl("div", "kj-h2", "写作：你的答案和参考")); p.writing.forEach(w => { const c2 = kjEl("div", "kj-card"); c2.appendChild(kjEl("div", "kj-ko kj-pre", w.prompt)); const mine = w.kind === "blank" ? `㉠ ${h.writing[w.n + "-0"] || "（空）"}\n㉡ ${h.writing[w.n + "-1"] || "（空）"}` : h.writing[w.n + "-0"] || "（空）"; c2.appendChild(kjEl("div", "kj-sub", "你的答案" + (w.range ? `（${count(h.writing[w.n + "-0"])} 字）` : ""))); const m = document.createElement("div"); m.className = "kj-ko kj-pre"; m.textContent = mine; c2.appendChild(m); w.models.forEach(([l, t, y]) => { c2.appendChild(kjEl("div", "kj-sub", l)); c2.appendChild(kjEl("div", "kj-ko kj-pre", t)); c2.appendChild(kjEl("div", "kj-note", y)); }); c2.appendChild(kjEl("div", "kj-sub", "自己核对：① 每个问题都回答了吗 ② 段落顺序清楚吗 ③ 全文是 -다 体吗（补句题跟着原文语体）④ 字数够吗")); body.appendChild(c2); }); }
+    if (h.sections.includes("writing")) { body.appendChild(kjEl("div", "kj-h2", "写作：你的答案和参考")); p.writing.forEach(w => { const c2 = kjEl("div", "kj-card"); c2.appendChild(kjEl("div", "kj-ko kj-pre", w.prompt)); const mine = w.kind === "blank" ? `㉠ ${h.writing[w.n + "-0"] || "（空）"}\n㉡ ${h.writing[w.n + "-1"] || "（空）"}` : h.writing[w.n + "-0"] || "（空）"; c2.appendChild(kjEl("div", "kj-sub", "你的答案" + (w.range ? `（${count(h.writing[w.n + "-0"])} 字）` : ""))); const m = document.createElement("div"); m.className = "kj-ko kj-pre"; m.textContent = mine; c2.appendChild(m); w.models.forEach(([l, t, y]) => { c2.appendChild(kjEl("div", "kj-sub", l)); c2.appendChild(kjEl("div", "kj-ko kj-pre", t)); { const bl = kjBreakdownList(t); if (bl) c2.appendChild(bl); } c2.appendChild(kjEl("div", "kj-note", y)); }); c2.appendChild(kjEl("div", "kj-sub", "自己核对：① 每个问题都回答了吗 ② 段落顺序清楚吗 ③ 全文是 -다 体吗（补句题跟着原文语体）④ 字数够吗")); body.appendChild(c2); }); }
   }
 })();

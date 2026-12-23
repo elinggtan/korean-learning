@@ -236,6 +236,7 @@ const BRIDGE_LABEL = { pic: "图片选词", num: "数字与时间", qa: "生活�
         const txt = q.psg ? p.passages[q.psg] : q.text;
         if (txt) { const t = kjEl("div", "kj-ko kj-passage"); setRichText(t, txt); card.appendChild(t); }
         if (q.psgZh || (q.psg && p.passagesZh && p.passagesZh[q.psg])) { const det = document.createElement("details"); det.appendChild(Object.assign(document.createElement("summary"), { textContent: "看翻译" })); det.appendChild(kjEl("div", "kj-sub", q.psgZh || p.passagesZh[q.psg])); card.appendChild(det); }
+        const bl = txt && kjBreakdownList(txt); if (bl) card.appendChild(bl);
       }
       lastShared = shared;
       card.appendChild(studyQuestion(p, sec, q));
@@ -351,10 +352,7 @@ const BRIDGE_LABEL = { pic: "图片选词", num: "数字与时间", qa: "生活�
     }));
   }
   function examPlay(lines, done) {
-    if (!window.speechSynthesis) { done(); return; }
-    speechSynthesis.cancel(); let i = 0;
-    const next = () => { if (i >= lines.length) { done(); return; } const u = new SpeechSynthesisUtterance(lines[i++][1]); u.lang = "ko-KR"; u.rate = 0.95; const v = pickKoreanVoice(); if (v) u.voice = v; u.onend = () => setTimeout(next, 500); u.onerror = () => done(); speechSynthesis.speak(u); };
-    next();
+    kjSound.seq(lines.map(l => l[1]), { exam: true, quiet: true, plain: true, rate: 0.95, gap: 0.5, onfail: () => done() }).then(r => { if (r === "end") done(); });
   }
   /* 交一科。auto=true 表示时间到。整场只在最后一科结束时写一次历史记录。 */
   function finishSection(auto) {
@@ -504,6 +502,7 @@ const BRIDGE_LABEL = { pic: "图片选词", num: "数字与时间", qa: "生活�
     (w.models || []).forEach(([label, text, why]) => {
       const d = document.createElement("details"); d.appendChild(Object.assign(document.createElement("summary"), { textContent: label }));
       const t = kjEl("div", "kj-ko kj-pre", text); d.appendChild(t);
+      const bl = kjBreakdownList(text); if (bl) d.appendChild(bl);
       if (why) { const y = kjEl("div", "kj-note"); setRichText(y, why); d.appendChild(y); }
       if (w.n >= 53) d.appendChild(kjEl("div", "kj-sub", `字数：${charCount(text)}`));
       card.appendChild(d);
@@ -587,13 +586,14 @@ const BRIDGE_LABEL = { pic: "图片选词", num: "数字与时间", qa: "生活�
         const lines = q.aud ? p.audios[q.aud] : q.audio;
         const a = kjEl("div", "kj-sub", "🔊 合成语音"); a.appendChild(makeSpeakButton(lines.map(l => l[1]).join(" "))); card.appendChild(a);
         const det = document.createElement("details"); det.appendChild(Object.assign(document.createElement("summary"), { textContent: "看原文" }));
-        lines.forEach(([sp, ko, zh]) => { const d = kjEl("div", "kj-dlg-line"); d.appendChild(kjEl("span", "kj-code", sp)); d.appendChild(kjEl("span", "kj-ko", ko)); if (zh) d.appendChild(kjEl("div", "kj-sub", zh)); det.appendChild(d); });
+        lines.forEach(([sp, ko, zh]) => { const d = kjEl("div", "kj-dlg-line"); d.appendChild(kjEl("span", "kj-code", sp)); d.appendChild(kjEl("span", "kj-ko", ko)); if (zh) d.appendChild(kjEl("div", "kj-sub", zh)); const bb = kjBreakdownButton(ko); if (bb) d.appendChild(bb); det.appendChild(d); });
         card.appendChild(det);
       } else {
         const txt = q.psg ? p.passages[q.psg] : q.text;
         if (txt) { const el = kjEl("div", "kj-ko kj-passage"); setRichText(el, txt); card.appendChild(el); }
         const zh = q.psgZh || (q.psg && p.passagesZh && p.passagesZh[q.psg]);
         if (zh) { const det = document.createElement("details"); det.appendChild(Object.assign(document.createElement("summary"), { textContent: "看翻译" })); det.appendChild(kjEl("div", "kj-sub", zh)); card.appendChild(det); }
+        const bl = txt && kjBreakdownList(txt); if (bl) card.appendChild(bl);
       }
       card.appendChild(studyQuestion(p, sec, q));
       body.appendChild(card);

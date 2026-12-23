@@ -59,6 +59,7 @@ function kjRouteItems(routeId) {
   } else if (routeId === "life") {
     push("🎧 听力实验室", "盲听 → 主旨 → 关键词 → 听写 → 对照 → 跟读 → 复述", () => kjOpen("kj-listening"), "", !!KJ_ROUTES["kj-listening"]);
     push("🎙 真人听力", "官方资源逐课任务 · 导入 MP3 / WAV / M4A · AB 循环 · 听写 · 跟读录音", () => kjOpen("kj-audio"), "", !!KJ_ROUTES["kj-audio"]);
+    push("📡 C1–C2 真实节目任务", "有日期、有起止时间的新闻、采访、财经报道；在电视台网站听", () => kjOpen("kj-external"), "", !!KJ_ROUTES["kj-external"]);
     push("💬 口语对照库", "同一个意思：对朋友 / 普通同事 / 正式场合怎么说", () => kjOpen("kj-phrasebook"), "", !!KJ_ROUTES["kj-phrasebook"]);
     push("🧭 生存专区", "便利店、餐厅、地铁、医院……", () => showSurvivalZone(), "");
     push("🇰🇷 地道韩语与文化", "教材说法 vs 真实说法、KakaoTalk、缩写", () => showCultureZone(), "");
@@ -133,8 +134,8 @@ window.showDashboard = function () {
   /* tag module blocks so routes can scroll to them */
   const level = LEVELS.find(l => l.id === currentLevelId);
   document.querySelectorAll("#module-path-container .module-block").forEach((el, i) => {
-    const mod = level && level.modules[i]; if (!mod) return;
-    el.setAttribute("data-kj-module", mod.id);
+    const mod = level && (window.kjRouteModules ? kjRouteModules(level) : level.modules)[i]; if (!mod) return;
+    el.setAttribute("data-kj-module", mod.tag || mod.id);
     if (mod.skipTest && KJ_ROUTES[mod.skipTest.route]) {
       const bar = kjEl("div", "kj-row");
       bar.appendChild(kjEl("span", "kj-sub", mod.skipTest.noteZh));
@@ -269,6 +270,7 @@ kjRegisterRoute("kj-today", function () {
   pick.appendChild(kjEl("span", "kj-sub", "今天有多少时间？"));
   [30, 45, 60, 90].forEach(m => pick.appendChild(kjBtn(m + " 分钟", "kj-chip" + (prof.dailyMinutes === m ? " is-on" : ""), () => { const p = getProfile(); p.dailyMinutes = m; saveProfile(p); kjOpen("kj-today"); })));
   body.appendChild(pick);
+  const blockLabel = k => { const p = window.kjPlanFor && kjPlanFor(k); return p ? p.label : KJ_BLOCK_LABEL[k]; };
   const daily = readJSON(STORAGE_DAILY, {});
   const today = kjToday();
   const st = daily[today] || { done: {} };
@@ -282,13 +284,13 @@ kjRegisterRoute("kj-today", function () {
   prio.appendChild(kjEl("div", "", `错题到期 ${wrongDue} · 隔日新场景题 ${delayed} · 复习卡 ${cards}`));
   prio.appendChild(kjEl("div", "kj-sub", wrongDue + delayed ? "「复习」那一块请优先给错题和隔日题；时间不够时，先做它们，再做新课。" : "今天没有到期错题，可以把复习时间留给新课。"));
   body.appendChild(prio);
-  body.appendChild(kjEl("div", "kj-sub", "每周三加一次职场模拟，周六加一次 TOPIK 专练。做完一块就勾上；中途离开，回来时进度还在。"));
+  body.appendChild(kjEl("div", "kj-sub", "每周三加一次职场练习，周六加一次 TOPIK 练习，内容按你学到的位置派。做完一块就勾上；中途离开，回来时进度还在。"));
   blocks.forEach(([kind, min], i) => {
     const id = kind + "-" + i;
     const row = kjEl("div", "kj-route-item");
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!st.done[id]; cb.setAttribute("aria-label", KJ_BLOCK_LABEL[kind] + " 完成");
     cb.addEventListener("change", () => { const d = readJSON(STORAGE_DAILY, {}); d[today] = d[today] || { done: {} }; d[today].done[id] = cb.checked; writeJSON(STORAGE_DAILY, d); });
-    const left = kjEl("span"); left.appendChild(cb); left.appendChild(document.createTextNode(" " + KJ_BLOCK_LABEL[kind]));
+    const left = kjEl("span"); left.appendChild(cb); left.appendChild(document.createTextNode(" " + blockLabel(kind)));
     row.appendChild(left);
     row.appendChild(kjEl("span", "kj-pill", min + " 分钟"));
     const go = kjBtn("开始 →", "kj-link", kjBlockAction(kind));

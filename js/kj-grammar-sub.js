@@ -3,7 +3,8 @@
   const R = KJ_SUB_RULES.map(r => ({ id: r[0], form: r[1], zh: r[2], ref: r[3], plain: r[4], cond: r[5], attach: r[6], cmp: r[7], ex: r[8], err: r[9], quiz: r[10], own: r[11] }));
   window.KJ_SUBS = R;
   const mcEx = r => ({ id: r.id + "-mc", type: "multiple-choice", promptZh: r.quiz[0], options: r.quiz[1], answer: r.quiz[1][0], explanation: r.quiz[2] });
-  const errEx = r => ({ id: r.id + "-err", type: "multiple-choice", promptZh: `「${r.zh}」这个用法，哪一句对？`, options: [r.err[1], r.err[0].replace(/\s*\([^)]*\)\s*$/, "")], answer: r.err[1], explanation: r.err[2] });
+  const errCtx = r => (r.err[0].match(/\(([^)]*)\)\s*$/) || [])[1];
+  const errEx = r => ({ id: r.id + "-err", type: "multiple-choice", promptZh: `「${r.zh}」这个用法${errCtx(r) ? `（情境：${errCtx(r)}）` : ""}，哪一句对？`, options: [r.err[1], r.err[0].replace(/\s*\([^)]*\)\s*$/, "")], answer: r.err[1], explanation: r.err[2] });
   const ownEx = r => ({ id: r.id + "-own", type: "production", promptZh: r.own[0], answer: r.own[1], modelAnswers: [], checklist: ["用到 " + r.form, "意思符合使用条件"], explanation: "" });
   window.KJ_OWNER_LABELS = window.KJ_OWNER_LABELS || {}; window.KJ_OWNER_LABELS["zone-sub"] = "语法子规则";
   window.KJ_EXTRA_EXERCISE_SOURCES = window.KJ_EXTRA_EXERCISE_SOURCES || {};

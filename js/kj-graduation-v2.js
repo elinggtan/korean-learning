@@ -315,7 +315,9 @@
   window.recordAnswerResult = function (lessonId, key, type, ok, detail) {
     if (SESSION && typeof key === "string" && key.indexOf(`zone-grad::${SESSION.id}::`) === 0) {
       const exId = key.split("::")[2];
-      if (!(exId in SESSION.answers)) SESSION.answers[exId] = !!ok;
+      /* 听力题没有真的听到声音（阅读模式、没声音、没按播放）：不算答过，更不能算对 */
+      const m = detail && detail.mode, deaf = /listen/.test(type || "") && m && m !== "heard" && m !== "tone";
+      if (!(exId in SESSION.answers) && !(exId in SESSION.deaf)) { if (deaf) SESSION.deaf[exId] = 1; else SESSION.answers[exId] = !!ok; }
       const all = read(); const r = all[SESSION.id] = all[SESSION.id] || {}; if (!r.touched) { r.touched = Date.now(); write(all); }
       if (SESSION.onChange) SESSION.onChange();
     }
@@ -344,7 +346,7 @@
     head.appendChild(kjEl("div", "kj-sub", `通过标准：客观题首次作答正确率 ≥ 80%（${set.ex.length} 题至少对 ${Math.ceil(set.ex.length * PASS_OBJ)} 题），且写作口语四维自评合计 ≥ 6/8、没有 0 分。客观题只算每题第一次的答案。`));
     body.appendChild(head);
 
-    SESSION = { id: set.id, answers: {} };
+    SESSION = { id: set.id, answers: {}, deaf: {} };
     const prog = kjEl("div", "kj-sub kj-grad-prog");
     body.appendChild(kjEl("div", "kj-h2", `一、客观题（${set.ex.length} 题，自动判对错）`));
     body.appendChild(prog);
@@ -357,6 +359,7 @@
       if (t.kind === "write") { const ta = document.createElement("textarea"); ta.className = "kj-textarea"; ta.rows = 4; ta.placeholder = "先在这里写（不保存，仅供本次练习）"; c.appendChild(ta); }
       else c.appendChild(kjEl("div", "kj-sub", "先自己大声说一遍（可以用手机录音对照），再展开示范。"));
       const det = document.createElement("details"); det.appendChild(Object.assign(document.createElement("summary"), { textContent: "看示范答案" }));
+      { const n = window.kjGradNote ? kjGradNote(t.model, set.level) : ""; if (n) det.appendChild(kjEl("div", "kj-note", n)); }
       det.appendChild(kjEl("div", "kj-ko", t.model)); det.appendChild(makeSpeakButton(t.model)); c.appendChild(det);
       c.appendChild(kjEl("div", "kj-sub", "要点：" + t.checks.join("；")));
       body.appendChild(c);
@@ -398,7 +401,8 @@
       result.appendChild(kjEl("div", "kj-h2", passed ? (isR ? "✅ 延迟复测通过" : "✅ 本套已通过") : complete ? "本次未达到通过标准" : "本次尝试未完成"));
       result.appendChild(kjEl("div", "kj-sub", `客观题：作答 ${answered}/${set.ex.length}，首答正确 ${correct} 题（${Math.round(correct / set.ex.length * 100)}%，需 ≥ 80%）${objOk ? "✓" : "✗"}`));
       result.appendChild(kjEl("div", "kj-sub", rubDone ? `写作口语自评：${rsum}/8${RUBRIC.some(x => rub[x.k] === 0) ? "（有 0 分项）" : ""}，需 ≥ 6 且没有 0 分 ${rubOk ? "✓ 自评通过" : "✗"}` : "写作口语自评：四个维度还没全部打分"));
-      if (!complete) note = "客观题要全部作答、四个维度都要打分，才算「已完成」一次尝试。";
+      const deaf = Object.keys(SESSION.deaf).length;
+      if (!complete) note = "客观题要全部作答、四个维度都要打分，才算「已完成」一次尝试。" + (deaf ? `有 ${deaf} 道听力题没有真的听到声音，不能算测过；装好韩语声音后再重新尝试。` : "");
       if (passed && !isR) note = `写作口语部分是你的自评结果，不是机器评分。本级两套都通过 ${RETEST_DAYS} 天后，可以做一套没见过的复测。`;
       if (note) result.appendChild(kjEl("div", "kj-sub", note));
       if (!passed) {
@@ -416,7 +420,7 @@
     function upd() {
       const answered = set.ex.filter(e => e.id in SESSION.answers).length;
       const correct = set.ex.filter(e => SESSION.answers[e.id] === true).length;
-      prog.textContent = `本次已作答 ${answered}/${set.ex.length}，首答正确 ${correct}`;
+      prog.textContent = `本次已作答 ${answered}/${set.ex.length}，首答正确 ${correct}${Object.keys(SESSION.deaf).length ? `，听力没测 ${Object.keys(SESSION.deaf).length} 题` : ""}`;
     }
     SESSION.onChange = upd; upd();
     body.appendChild(submit); body.appendChild(result);

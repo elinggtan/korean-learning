@@ -145,6 +145,8 @@ importLearningDataFromFile = function (file) {
     } catch (e) {}
     BACKUP_STORAGE_KEYS.forEach(key => { if (Object.prototype.hasOwnProperty.call(parsed, key)) { try { localStorage.setItem(key, parsed[key]); } catch (e) {} } });
     if (!Object.prototype.hasOwnProperty.call(parsed, KJ_SCHEMA_KEY)) localStorage.removeItem(KJ_SCHEMA_KEY);
+    /* 旧备份没有路线记录：让路线迁移按导入的进度重新算一次位置（不动本人确认过的课） */
+    if (!Object.prototype.hasOwnProperty.call(parsed, "kj_route_v1")) { const r = readJSON("kj_route_v1", null); if (r) writeJSON("kj_route_v1", Object.assign(r, { v: 0 })); }
     showToast("导入完成，即将刷新页面并自动检查数据版本。");
     setTimeout(() => window.location.reload(), 800);
   };
@@ -171,11 +173,14 @@ function kjNoSpace(s) { return kjNorm(s).replace(/\s/g, ""); }
 function kjAnswerList(ex) {
   return [ex.answer].concat(ex.acceptAnswers || [], ex.modelAnswers || []).filter(a => a != null && a !== "");
 }
-/* returns "exact" | "spacing" | null */
+const kjIsDictation = ex => /dictation/.test(ex.type || "") || (ex.type === "typing" && !!ex.audioText);
+/* returns "exact" | "spacing" | "sametime" | null */
 function kjMatch(given, ex) {
   const list = kjAnswerList(ex);
   if (list.some(a => kjNorm(a) === kjNorm(given))) return "exact";
   if (list.some(a => kjNoSpace(a) === kjNoSpace(given))) return "spacing";
+  /* 세 시 반 / 세 시 삼십 분 是同一时间，翻译和造句都算对；听写要写听到的那一句，不套用 */
+  if (window.kjSameTime && !kjIsDictation(ex) && list.some(a => kjSameTime(a, given))) return "sametime";
   return null;
 }
 
@@ -413,6 +418,20 @@ function kjAfterAnswer(box, ex) {
   const ko = ex.breakdownKo || (ex.type === "listening-choice" ? ex.audioText : null);
   if (ko) { const b = kjBreakdownButton(ko); if (b) box.appendChild(b); }
 }
+/* 作答结果统一从这里走：先记录，再在题框上发 kj-answer 事件。
+   mode：text 看字作答 / heard 真的听到声音 / tone 听了但语调没确认 / reading 改成看原文 / nosound 设备没声音 / unheard 没按播放 */
+window.kjReport = function (box, key, type, ok, d) {
+  const s = box.dataset || {}, mode = !/listen/.test(type) ? "text" : s.reading ? "reading" : s.heard ? (s.tone && s.toneOk !== "1" ? "tone" : "heard") : s.nosound ? "nosound" : "unheard";
+  window.kjLastExBox = box; recordAnswerResult(keyOwnerId(key), key, type, ok, Object.assign({}, d, { mode }));
+  box.dispatchEvent(new CustomEvent("kj-answer", { bubbles: true, detail: { key, type, ok, given: d && d.given, mode } }));
+};
+/* 钟点题：说出错在哪一块（漏听 반 / 把 세 听成 네） */
+function kjWhyTail(given, ex) {
+  if (!window.kjTimeWhy) return "";
+  const heard = !!ex.audioText, a = Array.isArray(ex.answer) ? "" : ex.answer;
+  if (heard && /dictation|typing/.test(ex.type) && kjSameTime(given, a)) return "\n\n时间是一样的，但录音念的是「" + a + "」。听写要写听到的那一句。";
+  const t = kjTimeWhy(given, a, heard); return t ? `\n\n你${/choice/.test(ex.type) ? "选" : "写"}的「${given}」：${t}。` : "";
+}
 function kjChoiceBuilder(kind) {
   return function (ex, key) {
     const box = document.createElement("div"); box.className = "exercise-box";
@@ -432,9 +451,9 @@ function kjChoiceBuilder(kind) {
         const correct = answersMatch(optText, ex.answer);
         btn.classList.add(correct ? "is-correct" : "is-wrong");
         if (!correct) opts.querySelectorAll(".mc-option").forEach(b => { if (answersMatch(b.textContent, ex.answer)) b.classList.add("is-correct"); });
-        const why = (!correct && ex.optionWhy && ex.optionWhy[optText]) ? `\n\n你选的「${optText}」：${ex.optionWhy[optText]}` : "";
+        const why = correct ? "" : ex.optionWhy && ex.optionWhy[optText] ? `\n\n你选的「${optText}」：${ex.optionWhy[optText]}` : kjWhyTail(optText, ex);
         renderFeedback(explain, correct, ex.answer, (ex.explanation || "") + why);
-        recordAnswerResult(keyOwnerId(key), key, kind, correct, kjDetail(ex, optText, key));
+        kjReport(box, key, kind, correct, kjDetail(ex, optText, key));
         kjAfterAnswer(box, ex);
         box.appendChild(kjRetryBtn(box, ex, key));
       });
@@ -462,10 +481,10 @@ window.buildTyping = function (ex, key) {
     const m = kjMatch(input.value, ex);
     const correct = !!m;
     input.classList.remove("is-correct", "is-wrong"); input.classList.add(correct ? "is-correct" : "is-wrong");
-    const extra = m === "spacing" ? "（意思正确，注意空格：参考写法「" + ex.answer + "」）" : "";
+    const extra = m === "spacing" ? "（意思正确，注意空格：参考写法「" + ex.answer + "」）" : m === "sametime" ? "（반 和 삼십 분 是同一时间，两种都对）" : !m && window.kjTimeWhy ? kjWhyTail(input.value, ex) : "";
     const alts = (ex.acceptAnswers || []).length && correct ? "" : "";
     renderFeedback(explain, correct, ex.answer, (ex.explanation || "") + extra + alts);
-    recordAnswerResult(keyOwnerId(key), key, "typing", correct, kjDetail(ex, input.value, key));
+    kjReport(box, key, "typing", correct, kjDetail(ex, input.value, key));
     kjAfterAnswer(box, ex);
   };
   checkBtn.addEventListener("click", check);
@@ -504,8 +523,8 @@ function kjOpenAnswerArea(box, ex, key, kind) {
     fb.innerHTML = ""; fb.style.display = "block";
     const m = kjMatch(val, ex);
     if (m) {
-      fb.appendChild(kjEl("div", "is-correct-fb exercise-explanation", "✅ 和参考说法一致。" + (m === "spacing" ? "（注意空格）" : "") + (ex.explanation ? "　" + ex.explanation : "")));
-      recordAnswerResult(keyOwnerId(key), key, kind, true, Object.assign(kjDetail(ex, val, key), { masteryLevel: kind === "production" ? "produced" : "recognized" }));
+      fb.appendChild(kjEl("div", "is-correct-fb exercise-explanation", "✅ 和参考说法一致。" + (m === "spacing" ? "（注意空格）" : m === "sametime" ? "（반 和 삼십 분 是同一时间，两种都对）" : "") + (ex.explanation ? "　" + ex.explanation : "")));
+      kjReport(box, key, kind, true, Object.assign(kjDetail(ex, val, key), { masteryLevel: kind === "production" ? "produced" : "recognized" }));
       kjAfterAnswer(box, ex);
       return;
     }
@@ -525,11 +544,11 @@ function kjOpenAnswerArea(box, ex, key, kind) {
     const row = kjEl("div", "kj-row");
     row.appendChild(kjBtn("我的说法符合清单（自评通过）", "kj-btn", () => {
       if (checks.some(c => !c.checked)) { showToast("还有清单项没勾选。都确认符合，才算自评通过。"); return; }
-      recordAnswerResult(keyOwnerId(key), key, kind, true, Object.assign(kjDetail(ex, val, key), { masteryLevel: kind === "production" ? "produced" : "recognized" }));
+      kjReport(box, key, kind, true, Object.assign(kjDetail(ex, val, key), { masteryLevel: kind === "production" ? "produced" : "recognized" }));
       row.replaceWith(kjEl("div", "is-correct-fb exercise-explanation", "✅ 自评通过（自评，不是机器判分）。可以再读一遍参考说法，看看有没有更自然的写法。"));
     }));
     row.appendChild(kjBtn("我需要改一改", "kj-btn kj-btn-ghost", () => {
-      recordAnswerResult(keyOwnerId(key), key, kind, false, kjDetail(ex, val, key));
+      kjReport(box, key, kind, false, kjDetail(ex, val, key));
       showToast("已记入错题本，明天会再出现。先改写一遍再提交吧。");
       fb.style.display = "none"; ta.focus();
     }));
@@ -552,7 +571,7 @@ function kjBuildMultiSelect(ex, key) {
     const correct = chosen.length === want.length && chosen.slice().sort().every((v, i) => v === want[i]);
     cbs.forEach(c => { c.parentNode.classList.toggle("is-correct", ex.answer.includes(c.value)); c.parentNode.classList.toggle("is-wrong", c.checked && !ex.answer.includes(c.value)); c.disabled = true; });
     renderFeedback(explain, correct, ex.answer.join(" / "), ex.explanation);
-    recordAnswerResult(keyOwnerId(key), key, "multi-select", correct, kjDetail(ex, chosen.join(" / "), key));
+    kjReport(box, key, "multi-select", correct, kjDetail(ex, chosen.join(" / "), key));
     btn.disabled = true; box.appendChild(kjRetryBtn(box, ex, key));
   });
   box.appendChild(opts); box.appendChild(btn); box.appendChild(explain);
@@ -584,7 +603,7 @@ function kjBuildOral(ex, key) {
     if (ex.explanation) fb.appendChild(kjEl("div", "kj-note", "💡 " + ex.explanation));
     const row = kjEl("div", "kj-row");
     [["说得出来，意思和语体都对", true], ["卡住了 / 语体不对", false]].forEach(([lab, ok]) => row.appendChild(kjBtn(lab, ok ? "kj-btn" : "kj-btn kj-btn-ghost", () => {
-      recordAnswerResult(keyOwnerId(key), key, "oral", ok, Object.assign(kjDetail(ex, ta.value || "（口答）", key), { masteryLevel: "produced" }));
+      kjReport(box, key, "oral", ok, Object.assign(kjDetail(ex, ta.value || "（口答）", key), { masteryLevel: "produced" }));
       row.replaceWith(kjEl("div", "kj-note", ok ? "✅ 已记录（自评）。" : "已记入错题本，明天再练一次。可以先跟读示范两遍。"));
     })));
     fb.appendChild(row);
@@ -653,7 +672,7 @@ function kjDelayedExercise(lesson, ex, key, counts) {
   const el = buildExerciseFromData(Object.assign({}, ex, { delayedTag: true }), key);
   if (counts) {
     el.addEventListener("click", () => setTimeout(() => {
-      if (el.querySelector(".is-correct-fb")) {
+      if (el.querySelector(".is-correct-fb") && !(/listen/.test(ex.type) && !el.dataset.heard)) {   /* 听力题要真的听到声音 */
         const q = getDelayed();
         if (q[key] && !q[key].done) { q[key].done = true; q[key].doneAt = kjToday(); writeJSON(STORAGE_DELAYED, q); kjMasteryBump(kjLessonMasteryId(lesson.id), "delayed"); showToast("隔日复测通过 ✓ 掌握度已更新。"); }
       }

@@ -9,8 +9,22 @@
   const uid = () => "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
   /* sure：文件名（旧版 1 还要字节数）对过原文件。guess：按 1A 的命名规则或文件夹名推断，要你确认 */
+  const V1 = [["단모음", "a0-m1-l1"], ["단자음", "a0-m1-l2"], ["음절구조", "a0-m1-l3"], ["경음", "a0-m1-l4"], ["격음", "a0-m1-l4"], ["이중모음", "a0-m1-l5"], ["겹받침", "a0-m1-l6"], ["받침", "a0-m1-l5"], ["연음", "a0-m1-l6"], ["연습하기", "a0-m1-l6"]];
+  /* 비타민 한국어：文件名格式和字节数都对得上才算 sure；只有名字对得上算 guess */
+  function vitamin(name, size) {
+    const m = /^비타민 ?한국어([1-6])_(\d{3})(?:_(.+))?\.mp3$/i.exec(String(name).normalize("NFC")); if (!m) return null;
+    const b = BY["vit" + m[1]], t = +m[2], rest = m[3] || ""; if (!b || t < 1 || t > b.expect) return null;
+    let ch, u = 0, what = "";
+    if (+m[1] > 4) { if (rest) return null; ch = Math.ceil(t / 8); const k = (t - 1) % 8; if (k < 3) { u = k + 1; what = "听力"; } else what = "复习 " + (k - 2); }
+    else {
+      const r = /^([1-5])(?:-[1-3])?장_(정리|연습하기_)(.+)$/.exec(rest), x = /^([1-5])-([1-3])_(.+)$/.exec(rest);
+      if (r) { ch = +r[1]; what = "复习 " + r[3]; } else if (x) { ch = +x[1]; u = +x[2]; what = x[3].replace("대화", "对话").replace("듣기쓰기", "听写 ").replace("듣기", "听力 "); } else return null;
+    }
+    const han = m[1] === "1" && ch === 1, un = u ? b.units[(ch - 1) * b.per + u - 1] : null, z = han ? V1.find(v => rest.includes(v[0])) : null, l = han ? (z ? z[1] : "") : un ? un[1] : "", ok = l && LESSONS[l] ? l : "";
+    return { conf: size === b.sizes[t - 1] ? "sure" : "guess", src: b.id, licence: b.lic, lesson: ok, level: ok ? kjClipLevel(ok) : han ? "A0" : b.level, bookLevel: han ? "A0" : b.level, title: `Vitamin ${m[1]} ${u ? `${ch}-${u} ${un[0]}` : `第 ${ch} 章`} · ${what} · ${m[2]}` };
+  }
   function identify(name, size, path) {
-    const s = kjSejongFile(name) || kjSejong1File(name, size); if (s) return Object.assign({ conf: "sure" }, s);
+    const s = kjSejongFile(name) || kjSejong1File(name, size); if (s) return Object.assign({ conf: "sure" }, s); const v = vitamin(name, size); if (v) return v;
     const m = /^SJ_S_([1-4][AB])_(\d{2})_(\d+)\.(mp3|wav|m4a)$/i.exec(name);
     if (m && BY["sj" + m[1].toLowerCase()] && m[1].toUpperCase() !== "1A") { const b = BY["sj" + m[1].toLowerCase()], n = +m[2], u = b.units[n - 1]; if (n > 12) return null; return { conf: "guess", src: b.id, licence: "licensed", lesson: u && LESSONS[u[1]] ? u[1] : "", level: u ? kjClipLevel(u[1]) : b.level, title: `${m[1].toUpperCase()} 第 ${n} 课 ${u ? u[0] : ""} · 第 ${+m[3]} 段` }; }
     const p = String(path || "").normalize("NFC"); if (p) {
@@ -29,7 +43,7 @@
       r.fp = await kjAudioBackup.sha(f); if (seen.has(r.fp)) { r.state = "dup"; r.why = "和这次选的「" + seen.get(r.fp) + "」内容相同"; continue; } seen.set(r.fp, f.name);
       for (const c of have.filter(c => c.size === f.size)) if (await fp(c) === r.fp) { r.state = "dup"; r.why = "已经导入过：" + (c.title || c.name); break; } if (r.state === "dup") continue;
       if (have.some(c => c.name === f.name)) r.note = "库里有同名、内容不同的文件，会另存一段";
-      r.id = identify(f.name, f.size, f.webkitRelativePath) || (src && BY[src] ? { conf: "book", src, licence: "licensed", level: BY[src].level, lesson: "", title: `${BY[src].title} · ${f.name.replace(/\.[^.]+$/, "")}` } : null); if (!r.id) r.state = "unknown";
+      r.id = identify(f.name, f.size, f.webkitRelativePath) || (src && BY[src] ? { conf: "book", src, licence: BY[src].lic || "licensed", level: BY[src].level, lesson: "", title: `${BY[src].title} · ${f.name.replace(/\.[^.]+$/, "")}` } : null); if (!r.id) r.state = "unknown";
     }
     return out;
   }
@@ -46,9 +60,9 @@
     const ext = (window.KJ_EXTERNAL_TASKS || []);
     return { unique: h.length, rows: KJ_AUDIO_TARGETS.map(([k, t, d]) => { const inRow = c => TOP[k] ? topic(c) === k : !topic(c) && bookLevel(c) === k, n = h.filter(inRow).length, imp = clips.filter(inRow).length;   /* 归了专题就只算专题，不再算进等级 */ return { k, name: TOP[k] || k, target: t, desc: d, human: n, imported: imp, ext: ext.filter(e => e.row === k && e.cls === "full").length }; }) };
   }
-  const status = (b, n) => n ? (b.expect && n < b.expect ? `已导入 ${n} / ${b.expect}` : "已导入") : b.status === "unverified" ? "尚无法核实" : b.login ? "可核实下载（需登录）" : "可核实下载";
+  const status = (b, n) => n ? (b.expect && n < b.expect ? `已导入 ${n} / ${b.expect}` : "已导入") : b.status === "unverified" ? "尚无法核实" : b.own ? "自备文件，还没导入" : b.login ? "可核实下载（需登录）" : "可核实下载";
   const csv = rows => "\ufeff" + rows.map(r => r.map(x => '"' + String(x == null ? "" : x).replace(/"/g, '""') + '"').join(",")).join("\r\n");
-  const listRows = clips => [["教材", "版次", "建议等级（本站估计）", "状态", "压缩包名", "预计段数", "已导入", "官方页面", "许可", "核对日期"]].concat(B.map(b => { const n = clips.filter(c => c.src === b.id).length; return [b.title, b.ed, b.level, status(b, n), b.zip || "未知", b.expect || "未知", n, b.url, b.status === "unverified" ? "未核实" : b.licence, b.checked]; }), (window.KJ_EXTERNAL_TASKS || []).map(e => [e.title, e.date, e.row, "仅可在线使用", "", "", "", e.url, "只放链接，不复制", e.checked]));
+  const listRows = clips => [["教材", "版次", "建议等级（本站估计）", "状态", "压缩包名", "预计段数", "已导入", "官方页面", "许可", "核对日期"]].concat(B.map(b => { const n = clips.filter(c => c.src === b.id).length; return [b.title, b.ed, b.level, status(b, n), b.own ? "自备文件" : b.zip || "未知", b.expect || "未知", n, b.url, b.status === "unverified" ? "未核实" : b.licence, b.checked]; }), (window.KJ_EXTERNAL_TASKS || []).map(e => [e.title, e.date, e.row, "仅可在线使用", "", "", "", e.url, "只放链接，不复制", e.checked]));
   window.kjAudioBooks = { identify, preview, commit, coverage, breakdown, need, bookLevel, topic, status, listRows, csv, BY };
 
   let undo = null;
@@ -59,7 +73,7 @@
     c.appendChild(sel("认不出来的文件算哪一册", [["", "不指定"]].concat(B.map(b => [b.id, `${b.title}（${b.ed}）`])), BY[src] ? src : "", v => { src = v; }));
     const mk = (t, dir) => { const i = document.createElement("input"); i.type = "file"; i.multiple = true; if (dir) i.webkitdirectory = true; else i.accept = ".mp3,.wav,.m4a,audio/*"; i.hidden = true; i.setAttribute("aria-label", t); i.addEventListener("change", () => go([...i.files], i)); c.appendChild(i); return kjBtn(t, dir ? "kj-btn kj-btn-ghost" : "check-btn", () => i.click()); };
     const row = kjEl("div", "kj-row"); row.appendChild(mk("选择音频文件", false)); if (!/iPhone|iPad|Android/.test(navigator.userAgent)) row.appendChild(mk("选择解压后的文件夹", true)); c.appendChild(row);
-    c.appendChild(kjEl("div", "kj-sub", "支持 MP3、WAV、M4A。压缩包要先解压。1A 和旧版 1 能确定识别；其他册按命名规则或文件夹名推断，会标「请确认」。不要导入有真实同事、员工信息的录音。"));
+    c.appendChild(kjEl("div", "kj-sub", "支持 MP3、WAV、M4A。压缩包要先解压。1A、旧版 1 和 Vitamin Korean 1–6 能确定识别；其他册按命名规则或文件夹名推断，会标「请确认」。不要导入有真实同事、员工信息的录音。"));
     const msg = kjEl("div", "kj-sub"); msg.setAttribute("role", "status"); c.appendChild(msg); const out = kjEl("div"); c.appendChild(out);
     async function go(files, inp) {
       if (!files.length) return; msg.textContent = `正在核对 ${files.length} 个文件……`; out.innerHTML = ""; let rows; try { rows = await preview(files.filter(f => !/^(\.|Thumbs|desktop)/i.test(f.name)), src); } catch (e) { msg.textContent = "读不了这些文件：" + e.message; return; } inp.value = "";
@@ -108,7 +122,7 @@
 
   kjRegisterRoute("kj-audio-books", function () {
     const body = kjScreen("kj-audio-books", "교재 음원 관리", "教材音频管理", "真人听力", () => kjOpen("kj-audio")); kjSavePos("kj-audio-books");
-    body.appendChild(kjEl("div", "zone-intro", "步骤：打开官方页面 → 登录 → 点「Listening Material」下载压缩包 → 在电脑上解压 → 回到这里导入。已经导入的不用重下。"));
+    body.appendChild(kjEl("div", "zone-intro", "步骤：打开官方页面 → 登录 → 点「Listening Material」下载压缩包 → 在电脑上解压 → 回到这里导入。已经导入的不用重下。Vitamin Korean 1–6 用你自己的 MP3：不用登录，直接选文件夹导入，建议一次一册。"));
     const slot = kjEl("div"), draw = async () => {
       let clips; try { clips = await A.clips(); } catch (e) { slot.textContent = "这个浏览器打不开本机音频库。"; return; } slot.innerHTML = "";
       if (undo) slot.appendChild(kjBtn(`↩ 撤销：${undo.t}`, "kj-btn kj-btn-ghost", async () => { const u = undo; undo = null; await u.f(); showToast("已撤销。"); draw(); }));
@@ -117,10 +131,11 @@
       slot.appendChild(batch(clips, draw));
       const t = kjEl("div", "kj-card"); t.appendChild(kjEl("div", "kj-h2", "按册查看")); slot.appendChild(t);
       B.forEach(b => { const mine = clips.filter(c => c.src === b.id), d = document.createElement("details"); d.appendChild(Object.assign(document.createElement("summary"), { textContent: `${b.title}（${b.ed}）· ${status(b, mine.length)}` }));
-        [["建议等级", b.level + "（本站估计）"], ["压缩包", b.zip || "未知"], ["预计段数", b.expect || "未知（没有下载核对过）"], ["已导入", mine.length], ["许可", b.status === "unverified" ? "未核实" : b.licence], ["核对日期", b.checked]].concat(b.linkNote ? [["链接", "无法核实：" + b.linkNote]] : []).forEach(([k, v]) => { const r = kjEl("div", "kj-au-count"); r.appendChild(kjEl("span", "", k)); r.appendChild(kjEl("b", "", String(v))); d.appendChild(r); });
+        [["建议等级", b.level + "（本站估计）"], ["压缩包", b.own ? "没有，用你自己的 MP3 文件夹" : b.zip || "未知"], ["预计段数", b.expect || "未知（没有下载核对过）"], ["已导入", mine.length], ["许可", b.status === "unverified" ? "未核实" : b.licence], ["核对日期", b.checked]].concat(b.linkNote ? [["链接", "无法核实：" + b.linkNote]] : []).forEach(([k, v]) => { const r = kjEl("div", "kj-au-count"); r.appendChild(kjEl("span", "", k)); r.appendChild(kjEl("b", "", String(v))); d.appendChild(r); });
         if (b.id === "sj1a" || b.id === "sj1") { const miss = missing(b.id, mine); if (mine.length) d.appendChild(kjEl("div", "kj-sub", miss.length ? "还缺：" + miss.join("、") : "不缺。")); }
-        const a = document.createElement("a"); a.href = b.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.className = "kj-link"; a.textContent = "打开官方页面 ↗"; d.appendChild(a);
-        if (b.units.length) d.appendChild(kjEl("div", "kj-sub", "章节主题：" + b.units.map((u, i) => `${i + 1} ${u[0]}`).join("；")));
+        if (b.own && mine.length) { const have = new Set(mine.map(c => +(/_(\d{3})/.exec(c.name) || [])[1])), miss = b.sizes.map((_, i) => i + 1).filter(n => !have.has(n)); d.appendChild(kjEl("div", "kj-sub", miss.length ? "还缺音轨：" + miss.join("、") : "不缺。")); }
+        if (b.url) { const a = document.createElement("a"); a.href = b.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.className = "kj-link"; a.textContent = "打开官方页面 ↗"; d.appendChild(a); }
+        if (b.units.length) d.appendChild(kjEl("div", "kj-sub", "章节主题：" + b.units.map((u, i) => `${b.per ? Math.floor(i / b.per) + 1 + "-" + (i % b.per + 1) : i + 1} ${u[0]}`).join("；")));
         t.appendChild(d); });
       const un = clips.filter(c => !BY[c.src]); if (un.length) t.appendChild(kjEl("div", "kj-sub", `没有归到任何一册：${un.length} 段（${un.slice(0, 5).map(c => c.name).join("、")}${un.length > 5 ? "……" : ""}）`));
       t.appendChild(kjBtn("⬇️ 导出下载清单（CSV）", "check-btn", () => { const u = URL.createObjectURL(new Blob([csv(listRows(clips))], { type: "text/csv" })); const a = document.createElement("a"); a.href = u; a.download = "korean-journey-audio-list.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(u), 9000); }));

@@ -2,7 +2,7 @@
    只清理本应用自己的旧缓存（kj-shell-*），不碰同源下其他应用的缓存。
    新增静态文件时：把路径加进 APP_SHELL，并把版本号 +1。 */
 const CACHE_PREFIX = "kj-shell-";
-const CACHE_NAME = CACHE_PREFIX + "v12";
+const CACHE_NAME = CACHE_PREFIX + "v13";
 const APP_SHELL = [
   "./", "./index.html", "./manifest.webmanifest",
   "./css/kj-upgrade.css",

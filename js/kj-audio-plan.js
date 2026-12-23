@@ -9,7 +9,7 @@
     const l = LESSONS[id], clips = (await A.clips()).filter(c => c.lesson === id), r = { play: [], human: 0, missing: [], ext: [], tts: 0 };
     for (const c of clips) { const f = await A.file(c.id).catch(() => null); if (f && f.blob && f.blob.size) { r.play.push(c); if (c.voice === "human") r.human++; } else r.missing.push(c); }
     const have = new Set((await A.clips()).map(c => c.src));
-    r.ext = KJ_AUDIO_BOOKS.filter(b => !have.has(b.id) && !P.links.dead[b.id] && (b.units || []).some(u => u[1] === id));
+    r.ext = KJ_AUDIO_BOOKS.filter(b => b.url && !have.has(b.id) && !P.links.dead[b.id] && (b.units || []).some(u => u[1] === id));
     r.tts = ((l && l.practice && l.practice.exercises) || []).filter(e => e.audioText).length; return r;
   };
   const _show = showLessonScreen;
@@ -27,12 +27,12 @@
     const n = kjListenCounts(), slot = kjEl("div"); body.appendChild(slot);
     A.clips().catch(() => []).then(cs => P.stages.forEach(s => {
       const c = kjEl("div", "kj-card"); c.appendChild(kjEl("div", "kj-h2", s.lv)); c.appendChild(kjEl("div", "", s.do)); const ul = kjEl("ul"); s.tasks.forEach(t => ul.appendChild(kjEl("li", "", t))); c.appendChild(ul);
-      s.books.forEach(id => { const m = cs.filter(k => k.src === id), w = kjEl("div", "kj-au-count"); w.appendChild(kjEl("span", "", BY[id].title + "（" + BY[id].ed + "）")); w.appendChild(kjEl("b", "", m.length ? `已导入 ${m.length} 段，确认真人 ${m.filter(k => k.voice === "human").length}` : "仅可外链，要登录下载")); c.appendChild(w); });
+      s.books.forEach(id => { const m = cs.filter(k => k.src === id), w = kjEl("div", "kj-au-count"); w.appendChild(kjEl("span", "", BY[id].title + "（" + BY[id].ed + "）")); w.appendChild(kjEl("b", "", m.length ? `已导入 ${m.length} 段，确认真人 ${m.filter(k => k.voice === "human").length}` : BY[id].own ? "用你自己的 MP3，还没导入" : "仅可外链，要登录下载")); c.appendChild(w); });
       s.lv.split("–").forEach(l => c.appendChild(kjEl("div", "kj-sub", `${l} 站内：听力题 ${n[l].q} 道（合成语音）+ 真实节目任务 ${n[l].ext} 个`)));
       if (s.gap) c.appendChild(kjEl("div", "kj-note", "还没补齐：" + s.gap));
       c.appendChild(s.ext ? kjBtn("打开真实节目任务", "kj-chip", () => kjOpen("kj-external")) : kjBtn("下载和导入", "kj-chip", () => kjOpen("kj-audio-books"))); slot.appendChild(c);
     }));
-    const k = kjEl("div", "kj-card"); k.appendChild(kjEl("div", "kj-h2", `外部链接核对（${P.links.checked}）`)); k.appendChild(kjEl("div", "", "教材页：" + P.links.ok)); k.appendChild(kjEl("div", "", "许可：公共许可第 4 类——注明出处、不得商用、不得改动。所以只能自己下载、自己用，不要传到公开网站。"));
+    const k = kjEl("div", "kj-card"); k.appendChild(kjEl("div", "kj-h2", `外部链接核对（${P.links.checked}）`)); k.appendChild(kjEl("div", "", "教材页：" + P.links.ok)); k.appendChild(kjEl("div", "", "许可：公共许可第 4 类——注明出处、不得商用、不得改动。所以只能自己下载、自己用，不要传到公开网站。Vitamin Korean 是商业出版教材，录音只能自己学习用，不能上传。"));
     Object.entries(P.links.dead).forEach(([id, t]) => k.appendChild(kjEl("div", "kj-note", BY[id].title + "：无法核实。" + t))); k.appendChild(kjEl("div", "kj-note", "TOPIK 第 91 回：无法核实。" + P.links.part.topik91)); k.appendChild(kjEl("div", "", "节目任务：" + P.links.ext + P.links.extPart));
     k.appendChild(kjEl("div", "kj-sub", "TOPIK II 模考和教学分开：模考交卷后才显示原文和解析。站内试卷是原创模拟卷，用合成语音，分数不代表官方成绩。")); body.appendChild(k);
   });

@@ -403,7 +403,7 @@ window.KJ_GLOSSARY = {
       kjG("d", [X.or("f11-d1", "민수 씨, 이 자료 보셨어요?", "新场景：同事这样问你。用韩语口头回答「看了」或「还没看」。", ["네, 봤어요.", "아직 못 봤어요.", "아니요, 아직 안 봤어요."], "回答时不用说「저는」；对方用了 보셨어요（尊敬你），你说自己时用 봤어요，不加 -시-。")])
     ) },
     skipTest: ["f11-c2", "f11-t2", "f11-e1"],
-    speaking: { exchanges: [["점심 드셨어요?", "您吃午饭了吗？"], ["민수 씨, 이거 보셨어요?", "民秀，这个您看了吗？"]] },
+    speaking: { exchanges: [["점심 드셨어요?", "您吃午饭了吗？"], ["민수 씨, 이거 보셨어요?", "敏洙，这个您看了吗？"]] },
     wrapReview: { recapPoints: ["主语清楚就省略", "不用 당신 当「你 / 您」", "用名字 + 씨、职称 + 님，或省略"], quickCheck: [{ prompt: "对经理说「你」", promptZh: "怎么称呼", answer: "팀장님 / 省略" }], nextTouchpoint: "下一课：查词还原——从听到的形式找回词典形。" }
   }));
 
@@ -518,14 +518,14 @@ const KJ_NOT_LEARNED = "还没学过 / 不知道";
 window.KJ_DIAG_SECTIONS = [
   { id: "letters", nameZh: "字母辨认", recommend: ["a0-m1-l1", "a0-m1-l2"] },
   { id: "spelling", nameZh: "拼读", recommend: ["a0-m1-l3", "a0-m1-l5"] },
-  { id: "numbers", nameZh: "听数字", recommend: ["a0-m2-l8", "a0-m2-l9"] },
+  { id: "numbers", nameZh: "数字（理解 + 听辨）", recommend: ["a0-m2-l8", "a0-m2-l9"] },
   { id: "stem", nameZh: "词干与语尾", recommend: ["a0-f-l03", "a0-f-l04", "a0-f-l07"] },
   { id: "particles", nameZh: "助词", recommend: ["a0-f-l06", "a0-m2-l1", "a0-m2-l2"] },
   { id: "vocab", nameZh: "基础词汇", recommend: ["a0-m3-l1", "a0-m3-l2"] },
   { id: "tense", nameZh: "时态", recommend: ["a0-f-l08", "a1-m1-l1"] },
   { id: "honorific", nameZh: "敬语", recommend: ["a0-f-l09", "a0-m2-l5"] },
-  { id: "listening", nameZh: "听懂短句", recommend: ["a0-m3-l1", "a0-m3-l6"] },
-  { id: "reading", nameZh: "读懂短句", recommend: ["a0-f-l10", "a0-m3-l5"] },
+  { id: "listening", nameZh: "听懂短句", cards: true, recommend: ["a0-m3-l1", "a0-m3-l6"] },
+  { id: "reading", nameZh: "读懂短句", cards: true, recommend: ["a0-m2-l4", "a0-m3-l5"] },
   { id: "production", nameZh: "造句（自评）", recommend: ["a0-f-l01", "a0-m3-l2"], selfRated: true },
   { id: "speaking", nameZh: "口语（自评）", recommend: ["a0-m3-l2", "a0-m3-l6"], selfRated: true },
   { id: "writing", nameZh: "写作（自评）", recommend: ["a0-m3-l2"], selfRated: true }
@@ -540,6 +540,9 @@ window.KJ_DIAG_ITEMS = [
   { sec: "spelling", id: "ds2", type: "listening-choice", audioText: "사무실", promptZh: "听，选出正确的拼写", options: ["사무실", "사모실", "서무실"], answer: "사무실", explanation: "사-무-실（办公室）。" },
   { sec: "spelling", id: "ds3", type: "listening-choice", audioText: "읽어요", promptZh: "听，选出正确的拼写（读）", options: ["읽어요", "일거요", "익어요"], answer: "읽어요", explanation: "写作 읽어요，连读成 [일거요]。听到的和写的不一样，这正是拼读要练的。" },
   /* numbers */
+  { sec: "numbers", id: "dn4", type: "multiple-choice", prompt: "만 오천 원", promptZh: "看，金额是多少？", options: ["15,000 원", "1,500 원", "50,000 원"], answer: "15,000 원", explanation: "만（10,000）오천（5,000）원。" },
+  { sec: "numbers", id: "dn5", type: "multiple-choice", prompt: "네 시 반", promptZh: "看，几点？", options: ["4:30", "3:30", "4:00"], answer: "4:30", explanation: "네 시（四点，넷 在量词前变 네）반（半）。" },
+  { sec: "numbers", id: "dn6", type: "multiple-choice", prompt: "십이 일", promptZh: "看，几号？", options: ["12 号", "2 号", "20 号"], answer: "12 号", explanation: "십이（12，汉字数词）일（日）。" },
   { sec: "numbers", id: "dn1", type: "listening-choice", audioText: "삼만 오천 원", promptZh: "听，金额是多少？", options: ["35,000 원", "3,500 원", "53,000 원"], answer: "35,000 원", explanation: "삼만（30,000）오천（5,000）원。" },
   { sec: "numbers", id: "dn2", type: "listening-choice", audioText: "세 시 반", promptZh: "听，几点？", options: ["3:30", "4:30", "3:00"], answer: "3:30", explanation: "세 시（三点，固有数词）반（半）。" },
   { sec: "numbers", id: "dn3", type: "listening-choice", audioText: "이십오 일", promptZh: "听，几号？", options: ["25 号", "15 号", "22 号"], answer: "25 号", explanation: "이십오（25，汉字数词）일（日）。发薪日常这样说。" },
@@ -572,6 +575,29 @@ window.KJ_DIAG_ITEMS = [
   { sec: "speaking", id: "dsp1", type: "oral", audioText: "안녕하세요. 이름이 뭐예요?", promptZh: "对方问你名字。开口回答。", answer: "안녕하세요. 저는 엘링이에요.", modelAnswers: ["저는 엘링이에요. 반가워요."], explanation: "口语分项只记录自评，不是发音分。" },
   { sec: "writing", id: "dw1", type: "production", promptZh: "给同事写一条简短消息：「我明天请假。」写不出就点「还没学过」。", answer: "내일 휴가예요.", modelAnswers: ["내일 연차 쓸게요.", "내일 휴가라서 출근 안 해요.", "내일 휴가입니다."], checklist: ["意思清楚", "句尾礼貌（-요 或 -습니다/입니다）"], explanation: "自评。" }
 ];
+/* 一次作答 → 诊断结果。听力题没有真的听到声音，就不能算测过 */
+window.kjDiagJudge = d => { if (d.given === KJ_NOT_LEARNED) return /listen/.test(d.type) && d.mode !== "heard" ? "untested" : "unknown"; if (/listen/.test(d.type) && d.mode !== "heard") return "untested"; return d.ok ? "ok" : "miss"; };
+window.kjDiagScore = (items, res, reason) => {
+  const hear = it => it.type === "listening-choice", n = f => items.filter(f).length, R = it => res[it.id];
+  const sum = f => { const l = items.filter(f), un = l.filter(it => R(it) === "untested").length, seen = l.filter(it => R(it) && R(it) !== "untested").length; return { n: l.length, correct: l.filter(it => R(it) === "ok").length, total: seen, untested: un }; };
+  const t = sum(() => true), total = t.n - t.untested;   /* 提前结束时，没做到的题按不会算；没测的听力题不进分母 */
+  const status = !t.total ? "untested" : t.correct === total && reason !== "streak" ? (t.untested ? "part" : "pass") : t.correct === 0 || reason === "streak" ? "weak" : "partial";
+  return Object.assign({ correct: t.correct, total, status }, t.untested ? { untested: t.untested } : {}, n(hear) && n(it => !hear(it)) ? { parts: { know: sum(it => !hear(it)), hear: sum(hear) } } : {});
+};
+window.kjDiagPill = r => { if (!r) return ["未测", ""]; const s = " " + r.correct + "/" + r.total + (r.untested ? "，" + r.untested + " 题没测" : ""); return { pass: ["通过" + s, " is-good"], part: ["没测完" + s, " is-warn"], untested: ["没测到听力", ""], weak: ["需补习" + s, " is-bad"], partial: ["部分会" + s, " is-warn"] }[r.status] || ["未测", ""]; };
+
+/* 基础短句卡：只用 A0 前几课教过的句型，看完能回到原来的分项 */
+window.KJ_DIAG_CARDS = {
+  reading: [["저는 학생이에요.", "我是学生。", "저（我）＋는，학생（学生）＋이에요（是）。"], ["여기는 회사예요.", "这里是公司。", "여기（这里）＋는，회사 没有收音，用 예요。"], ["책을 읽어요.", "读书。", "책（书）＋을 是动作对象，动作词放最后。"], ["회사에서 일해요.", "在公司工作。", "에서 ＝ 在某处做事。"], ["두 시에 회의가 있어요.", "两点有会议。", "时间＋에；있어요 ＝ 有。"], ["오늘은 안 가요.", "今天不去。", "안 放在动作词前面 ＝ 不。"]],
+  listening: [["안녕하세요.", "你好。", "见面打招呼，整句记。"], ["이름이 뭐예요?", "叫什么名字？", "뭐예요? ＝ 是什么？句尾往上。"], ["어디에 가요?", "去哪里？", "어디 ＝ 哪里，가요 ＝ 去。"], ["세 시에 만나요.", "三点见。", "세 시 ＝ 三点，听到「시」就是钟点。"], ["얼마예요?", "多少钱？", "买东西最常用。"], ["네, 있어요.", "有的。", "네 ＝ 是；있어요 ＝ 有。"]]
+};
+kjRegisterRoute("kj-diag-cards", function (p) {
+  const sec = KJ_DIAG_SECTIONS.find(s => s.id === (p && p.sec) && KJ_DIAG_CARDS[s.id]) || KJ_DIAG_SECTIONS.find(s => s.id === "reading");
+  const body = kjScreen("kj-diag-cards", "기초 문장 카드", "基础短句卡 · " + sec.nameZh, "诊断总览", () => kjOpen("kj-diag")); kjSavePos("kj-diag-cards", { sec: sec.id });
+  body.appendChild(kjEl("div", "zone-intro", "六句最基础的话，都只用 A0 前几课的句型。先听、再看意思，看懂了就回去重测。"));
+  KJ_DIAG_CARDS[sec.id].forEach(([ko, zh, why]) => { const c = kjEl("div", "kj-card"), k = kjEl("div", "kj-ko", ko); k.appendChild(makeSpeakButton(ko)); c.appendChild(k); c.appendChild(kjEl("div", "", zh)); c.appendChild(kjEl("div", "kj-sub", why)); const b = kjBreakdownButton(ko, zh); if (b) c.appendChild(b); body.appendChild(c); });
+  body.appendChild(kjBtn("↩ 回到「" + sec.nameZh + "」重测", "kj-btn", () => kjOpen("kj-diag", { sec: sec.id })));
+});
 kjRegisterRoute("kj-diag", function (params) {
   const body = kjScreen("kj-diag", "진단 테스트", "入学诊断 · 中文引导", "首页", showDashboard);
   kjSavePos("kj-diag", params);
@@ -589,20 +615,22 @@ kjRegisterRoute("kj-diag", function (params) {
       const row = document.createElement("button"); row.type = "button"; row.className = "kj-route-item";
       const left = kjEl("span", "", s.nameZh + (s.selfRated ? "（自评）" : ""));
       row.appendChild(left);
-      const pill = r ? (r.status === "pass" ? ["通过", " is-good"] : r.status === "weak" ? ["需补习", " is-bad"] : ["部分会", " is-warn"]) : ["未测", ""];
-      row.appendChild(kjEl("span", "kj-pill" + pill[1], pill[0] + (r ? ` ${r.correct}/${r.total}` : "")));
+      const pill = kjDiagPill(r);
+      row.appendChild(kjEl("span", "kj-pill" + pill[1], pill[0]));
       row.addEventListener("click", () => kjOpen("kj-diag", { sec: s.id }));
       tbl.appendChild(row);
     });
     body.appendChild(tbl);
     /* recommendations */
-    const weak = KJ_DIAG_SECTIONS.filter(s => prof.diag[s.id] && prof.diag[s.id].status !== "pass");
+    const weak = KJ_DIAG_SECTIONS.filter(s => prof.diag[s.id] && /^(weak|partial)$/.test(prof.diag[s.id].status)), untested = KJ_DIAG_SECTIONS.filter(s => prof.diag[s.id] && /^(untested|part)$/.test(prof.diag[s.id].status));
     const rec = kjEl("div", "kj-card");
     rec.appendChild(kjEl("div", "kj-card-h", "推荐"));
     if (!Object.keys(prof.diag).length) rec.appendChild(kjEl("div", "", "还没有测任何分项。跳过诊断也没关系：默认从 A0 的字母拼读和语法地基开始。"));
+    else if (!weak.length && untested.length) rec.appendChild(kjEl("div", "", "测到的题都没问题，但「" + untested.map(s => s.nameZh).join("、") + "」有听力题没测到。装好韩语声音后再测一次。"));
     else if (!weak.length) rec.appendChild(kjEl("div", "", "已测的分项都通过了。可以在首页 A0 路线里把对应的微课「测验跳过」，从你还没测的部分继续。"));
     else weak.forEach(s => {
       const line = kjEl("div", "kj-row"); line.appendChild(kjEl("span", "", `${s.nameZh}：`));
+      if (s.cards) line.appendChild(kjBtn("🃏 基础短句卡", "kj-link", () => kjOpen("kj-diag-cards", { sec: s.id })));
       s.recommend.forEach(id => { if (LESSONS[id]) line.appendChild(kjBtn(LESSONS[id].titleZh, "kj-link", () => showLessonScreen(id))); });
       rec.appendChild(line);
     });
@@ -615,56 +643,50 @@ kjRegisterRoute("kj-diag", function (params) {
   const items = KJ_DIAG_ITEMS.filter(i => i.sec === secId);
   body.appendChild(kjEl("div", "kj-card-h", sec.nameZh));
   if (sec.selfRated) body.appendChild(kjEl("div", "kj-note", "这一项是**自评**：参考答案只供对照，结果标记为「自评」，不是机器判分。"));
-  let correct = 0, answered = 0, missStreak = 0, ended = false;
+  /* 每题的结果来自 kj-answer 事件，不再看反馈样式。
+     ok / miss：真的测到了；unknown：选「还没学过」；untested：看了原文、没声音或没听就选 → 不算会，也不算不会 */
+  const hasAudio = items.some(it => it.type === "listening-choice"), res = {};
+  if (hasAudio) body.appendChild(kjEl("div", "kj-note", "听力题只有**真的听到声音**才算测过。改成看文字、没按播放，或设备没有韩语声音时，这题记为「没测」，不算会也不算不会。"));
+  let ended = false;
   const finish = (reason) => {
     if (ended) return; ended = true;
-    const total = items.length;
-    const status = correct === total ? "pass" : (correct === 0 || reason === "streak") ? "weak" : "partial";
-    const p = getProfile(); p.diag[secId] = { correct, total, status, at: kjToday(), selfRated: !!sec.selfRated }; saveProfile(p);
+    const r = kjDiagScore(items, res, reason), p = getProfile(), prev = p.diag[secId];
+    const keep = r.status === "untested" && prev && prev.status !== "untested";   /* 这次什么都没测到：保留以前真的测过的结果 */
+    if (!keep) { p.diag[secId] = Object.assign(r, { at: kjToday(), selfRated: !!sec.selfRated }); saveProfile(p); }
     const done = kjEl("div", "kj-card");
-    done.appendChild(kjEl("div", "kj-card-h", status === "pass" ? "✅ 这一项通过" : "这一项建议先补习"));
+    done.appendChild(kjEl("div", "kj-card-h", { pass: "✅ 这一项通过", part: "测到的题都对，还有听力题没测", untested: "这一项没有测到", weak: "这一项建议先补习", partial: "这一项建议先补习" }[r.status]));
+    if (r.parts) [["know", "看字理解"], ["hear", "听音辨别"]].forEach(([k, z]) => { const x = r.parts[k]; if (x.n) done.appendChild(kjEl("div", "kj-sub", z + "：" + (x.total ? x.correct + "/" + x.total : "") + (x.untested ? (x.total ? "，" : "") + x.untested + " 题没测" : ""))); });
+    if (keep) done.appendChild(kjEl("div", "kj-sub", "上次测到的结果保留不变。"));
     if (reason === "streak") done.appendChild(kjEl("div", "kj-sub", "连续 2 题不会，已提前结束这一项——不用硬撑。"));
-    if (status !== "pass") sec.recommend.forEach(id => { if (LESSONS[id]) done.appendChild(kjBtn("📖 " + LESSONS[id].titleZh, "kj-link", () => showLessonScreen(id))); });
+    if (r.untested) done.appendChild(kjBtn("🔊 看看这台设备的韩语声音", "kj-link", () => kjOpen("kj-sound")));
+    if (/^(weak|partial)$/.test(r.status)) { if (sec.cards) done.appendChild(kjBtn("🃏 先看基础短句卡", "kj-chip", () => kjOpen("kj-diag-cards", { sec: secId }))); sec.recommend.forEach(id => { if (LESSONS[id]) done.appendChild(kjBtn("📖 " + LESSONS[id].titleZh, "kj-link", () => showLessonScreen(id))); }); }
     const next = KJ_DIAG_SECTIONS[KJ_DIAG_SECTIONS.findIndex(s => s.id === secId) + 1];
     const row = kjEl("div", "kj-row");
     if (next) row.appendChild(kjBtn(`下一项：${next.nameZh} →`, "kj-btn", () => kjOpen("kj-diag", { sec: next.id })));
+    row.appendChild(kjBtn("↺ 重测这一项", "kj-btn kj-btn-ghost", () => kjOpen("kj-diag", { sec: secId })));
     row.appendChild(kjBtn("回到诊断总览", "kj-btn kj-btn-ghost", () => kjOpen("kj-diag")));
     done.appendChild(row);
     body.appendChild(done);
     done.scrollIntoView({ behavior: "smooth" });
   };
+  const wraps = [];
   items.forEach((it, i) => {
-    const wrap = kjEl("div", "kj-diag-item");
+    const wrap = kjEl("div", "kj-diag-item"); wraps.push(wrap);
     if (i > 0) wrap.style.display = "none";
     const ex = Object.assign({}, it, { keepOrder: false });
     if (ex.options) ex.options = ex.options.concat([KJ_NOT_LEARNED]);
-    const el = buildExerciseFromData(ex, `diag::${secId}::${it.id}`);
-    if (it.type === "production" || it.type === "oral") {
-      const nl = kjBtn(KJ_NOT_LEARNED, "kj-btn kj-btn-ghost", () => { record(false); });
-      el.appendChild(nl);
-    }
-    let rec = false;
-    const record = (ok) => {
-      if (rec) return; rec = true; answered++;
-      if (ok) { correct++; missStreak = 0; } else missStreak++;
-      if (missStreak >= 2) { finish("streak"); return; }
-      const nxt = wrap.nextElementSibling;
-      if (nxt && nxt.classList.contains("kj-diag-item")) nxt.style.display = "";
-      else finish();
+    const el = buildExerciseFromData(ex, `diag::${secId}::${it.id}`), listen = it.type === "listening-choice";
+    const record = r => {
+      if (it.id in res) return; res[it.id] = r;
+      /* 连续不会只数真的测到的题 */
+      const seen = items.map(x => res[x.id]).filter(x => x && x !== "untested"), tail = seen.slice(-2);
+      if (tail.length === 2 && tail.every(x => x === "miss" || x === "unknown")) { finish("streak"); return; }
+      if (r === "untested") wrap.appendChild(kjEl("div", "kj-sub", "🔇 这题没测听力，不影响结果。"));
+      if (wraps[i + 1]) wraps[i + 1].style.display = ""; else finish();
     };
-    el.addEventListener("click", () => setTimeout(() => {
-      if (rec) return;
-      if (el.querySelector(".is-correct-fb")) record(true);
-      else if (el.querySelector(".is-wrong-fb")) record(false);
-      else if (el.querySelector(".kj-open-fb .kj-note") && (it.type === "oral")) { /* wait for self-rate */ }
-    }, 40));
-    /* self-rated items: listen to their self-rating buttons */
-    el.addEventListener("click", (e) => {
-      const t = e.target;
-      if (!(t instanceof HTMLElement)) return;
-      if (/说得出来/.test(t.textContent)) setTimeout(() => record(true), 30);
-      if (/我需要改一改|卡住了/.test(t.textContent)) setTimeout(() => record(false), 30);
-    });
+    el.addEventListener("kj-answer", e => record(kjDiagJudge(e.detail)));
+    if (it.type === "production" || it.type === "oral") el.appendChild(kjBtn(KJ_NOT_LEARNED, "kj-btn kj-btn-ghost", () => record("unknown")));
+    if (listen) el.appendChild(kjBtn("没有声音，跳过这题", "kj-link", e => { if (it.id in res) return; el.querySelectorAll(".mc-option").forEach(b => { b.disabled = true; }); record("untested"); }));
     wrap.appendChild(kjEl("div", "kj-sub", `${i + 1} / ${items.length}`));
     wrap.appendChild(el);
     body.appendChild(wrap);

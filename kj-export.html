@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Korean Journey 只读导出</title>
+<style>body{font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif;max-width:640px;margin:0 auto;padding:20px 16px;background:#f6f3ea;color:#1f2a3a}.c{background:#fff;border:1px solid #e3ddcf;border-radius:14px;padding:16px;margin:14px 0}button{font:inherit;padding:10px 16px;border-radius:10px;border:1px solid #b5421b;background:#b5421b;color:#fff;cursor:pointer}button:disabled{opacity:.5}a{color:#9a3412;overflow-wrap:anywhere}small{color:#5b6472}li{overflow-wrap:anywhere}</style></head><body>
+<h1>只读导出</h1>
+<p>把这个网址下的学习记录和音频库存成文件。<b>只读取，不修改、不删除、不上传任何东西。</b>升级网站之前先在这里导出一次。</p>
+<p><small id="where"></small></p>
+<div class="c"><h2>1. 学习记录</h2><p id="ls"></p><button id="b1">保存学习记录（JSON）</button></div>
+<div class="c"><h2>2. 音频库</h2><p id="au">正在读取……</p><label><input type="checkbox" id="rec"> 连同我的跟读录音</label><p><button id="b2" disabled>保存音频库（.kjaudio）</button></p><p id="msg" role="status"></p><div id="out"></div></div>
+<div class="c"><h2>之后怎么用</h2><p>学习记录：新版「设置 → 导入备份文件」。音频库：新版「真人听力 → 教材音频管理 → 从备份恢复」。两份文件要分开导入。原来的 MP3 也请留着。</p></div>
+<script>
+"use strict";
+/* 独立页面：不引用网站的任何脚本，只用 localStorage.getItem 和只读事务 */
+const KEYS=["kj_progress_v1","kj_speaking_selfcheck_v1","kj_challenge_state_v1","kj_review_state_v1","kj_review_streak_v1","kj_last_position_v1","kj_completion_log_v1","kj_wrong_answers_v1","kj_level_milestones_v1","kj_settings_v1","kj_capstone_v1","kj_schema_version","kj_profile_v1","kj_mastery_v1","kj_wrong_history_v1","kj_delayed_tasks_v1","kj_diary_v1","kj_topik_v1","kj_daily_v1","kj_listening_v1","kj_graduation_v1","kj_business_v1","kj-topik-practiced-v1","kj_sound_v1","kj_ext_v1","kj_vocab_v1","kj_route_v1","kj_steps_v1"];
+const $=i=>document.getElementById(i),mb=n=>(n/1048576).toFixed(1)+" MB",VOL=200*1048576;
+$("where").textContent="现在的网址："+location.origin+"。每个网址、每个浏览器的资料是分开的；这里显示 0，只代表这个网址下没有，不代表别处没有。";
+const save=(blob,name)=>{const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.textContent="保存 "+name+"（"+mb(blob.size)+"）";setTimeout(()=>URL.revokeObjectURL(u),1800000);return a};
+const day=()=>new Date().toISOString().slice(0,10);
+const dump={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(KEYS.includes(k)||/^kj[_-]/.test(k))dump[k]=localStorage.getItem(k)}
+const nk=Object.keys(dump).length;$("ls").textContent=nk?"找到 "+nk+" 项记录。":"这个网址下没有学习记录。";$("b1").disabled=!nk;
+$("b1").onclick=()=>save(new Blob([JSON.stringify(dump,null,2)],{type:"application/json"}),"korean-journey-backup-"+day()+".json").click();
+/* 只打开已经存在的库；不存在就中止，绝不新建 */
+const open=()=>new Promise((ok,no)=>{const r=indexedDB.open("kj-audio");let fresh=false;r.onupgradeneeded=()=>{fresh=true;r.transaction.abort()};r.onsuccess=()=>ok(r.result);r.onerror=e=>{if(e&&e.preventDefault)e.preventDefault();fresh?ok(null):no(r.error)};r.onblocked=()=>no(new Error("别的分页正在使用音频库，请先关掉其他 Korean Journey 分页。"))});
+const get=(db,s,f)=>new Promise((ok,no)=>{const q=f(db.transaction(s,"readonly").objectStore(s));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const sha=async b=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",await b.arrayBuffer()))].map(x=>x.toString(16).padStart(2,"0")).join("");
+let db=null,clips=[];
+(async()=>{try{db=await open();clips=db&&db.objectStoreNames.contains("clips")?await get(db,"clips",s=>s.getAll()):[];$("au").textContent=clips.length?"找到 "+clips.length+" 段音频。":"这个网址下没有音频库。";$("b2").disabled=!clips.length}catch(e){$("au").textContent="音频库读不出来："+(e&&e.message||e)+"。没有改动任何内容。"}})();
+$("b2").onclick=async()=>{$("b2").disabled=true;$("out").innerHTML="";const items=[],miss=[];try{let n=0;
+for(const c of clips){$("msg").textContent="读取 "+(++n)+"/"+clips.length;const f=await get(db,"files",s=>s.get(c.id));if(!f||!f.blob){miss.push(c.title||c.name);continue}items.push({kind:"clip",id:c.id,meta:c,type:f.blob.type||"",size:f.blob.size,sha:await sha(f.blob),blob:f.blob});
+if($("rec").checked&&db.objectStoreNames.contains("recs"))for(const r of await get(db,"recs",s=>s.index("clip").getAll(c.id)))items.push({kind:"rec",id:r.id,meta:{id:r.id,clip:r.clip,at:r.at},type:r.blob.type||"",size:r.blob.size,sha:await sha(r.blob),blob:r.blob})}
+const vols=[[]];let sz=0;items.forEach(i=>{if(sz&&sz+i.size>VOL){vols.push([]);sz=0}vols[vols.length-1].push(i);sz+=i.size});const at=new Date().toISOString(),set=Math.random().toString(36).slice(2,10);
+if(items.length)vols.forEach((v,k)=>{let off=0;const list=v.map(({blob,...m})=>{const r=Object.assign({off},m);off+=m.size;return r});const man=new Blob([JSON.stringify({app:"korean-journey",format:1,at,set,vol:k+1,vols:vols.length,items:list})]);const a=save(new Blob(["KJAUDIO1",man.size.toString(16).padStart(8,"0"),man,...v.map(i=>i.blob)],{type:"application/octet-stream"}),"korean-journey-audio-"+at.slice(0,10)+(vols.length>1?"-"+(k+1)+"of"+vols.length:"")+".kjaudio");const p=document.createElement("p");p.appendChild(a);$("out").appendChild(p);if(vols.length===1)a.click()});
+$("msg").textContent="完成：音频 "+items.filter(i=>i.kind==="clip").length+" 段，跟读录音 "+items.filter(i=>i.kind==="rec").length+" 条。"+(miss.length?"下面 "+miss.length+" 段只剩资料、找不到音频，没有导出：":"没有缺失的文件。");
+if(miss.length){const u=document.createElement("ul");miss.forEach(m=>{const l=document.createElement("li");l.textContent=m;u.appendChild(l)});$("out").appendChild(u)}
+}catch(e){$("msg").textContent="没有成功："+(e&&e.message||e)+"。原来的资料没有改动。"}$("b2").disabled=false};
+</script></body></html>

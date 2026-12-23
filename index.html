@@ -1441,6 +1441,7 @@ a { color: var(--teal-dark); }
       <button class="toggle-switch" id="romanization-toggle"></button>
     </div>
     <button class="data-btn" id="export-btn">⬇️ 导出学习数据备份 (JSON)</button>
+    <div class="settings-row-sub">这份备份只有学习记录，<b>不含音频</b>。音频请到「真人听力 → 教材音频管理」另做完整音频备份。</div>
     <button class="data-btn" id="import-btn">⬆️ 导入备份文件</button>
     <input type="file" id="import-file-input" accept=".json" style="display:none">
     <div class="data-status-line" id="backup-status-line"></div>
@@ -2744,7 +2745,7 @@ const LESSONS = {
     readingTask: {
       titleZh: "询问电话号码",
       passageKo: "민수: 전화번호가 몇 번이에요? 수진: 010-1234-5678이에요. 민수: 수진 씨는 몇 살이에요? 수진: 저는 스물다섯 살이에요.",
-      passageZh: "民秀：你的电话号码是多少？ 秀珍：010-1234-5678。 民秀：秀珍你几岁？ 秀珍：我25岁。",
+      passageZh: "敏洙：你的电话号码是多少？ 秀珍：010-1234-5678。 敏洙：秀珍你几岁？ 秀珍：我25岁。",
       note: "这段对话里包含了还没学过的表达（몇 번、씨）——这一课只需专注区分数字系统就好。",
       wordGloss: [
         { ko:"전화번호", zh:"电话号码" }, { ko:"몇 번", zh:"几号/多少号" }, { ko:"살", zh:"岁" }
@@ -3163,7 +3164,7 @@ const LESSONS = {
       intro: "打电话时有很多固定表达，整句记下来就能马上在实际场景中用。",
       dialogue: [
         { speaker: "수진", ko: "여보세요?", zh: "喂？" },
-        { speaker: "민수", ko: "여보세요, 저 민수예요. 지금 통화 괜찮아요?", zh: "喂，我是民秀。现在方便讲电话吗？" },
+        { speaker: "민수", ko: "여보세요, 저 민수예요. 지금 통화 괜찮아요?", zh: "喂，我是敏洙。现在方便讲电话吗？" },
         { speaker: "수진", ko: "네, 괜찮아요.", zh: "嗯，可以。" },
         { speaker: "민수", ko: "잠깐만요, 나중에 다시 전화할게요.", zh: "稍等，我等下再打给你。" }
       ],
@@ -3200,7 +3201,7 @@ const LESSONS = {
       scenario: "试着给朋友打电话，并问对方现在是否方便讲电话。",
       selfRatingOptions: ["很准确 👍", "有点像 🙂", "再练一次 🔁"],
       exchanges: [
-        { id:"sp-1", speakerLine:{ ko:"여보세요, 저 민수예요.", zh:"喂，我是民秀。", audioText:"여보세요, 저 민수예요." }, userPrompt:{ zh:"听录音并跟读", expectedKo:"여보세요, 저 민수예요." } },
+        { id:"sp-1", speakerLine:{ ko:"여보세요, 저 민수예요.", zh:"喂，我是敏洙。", audioText:"여보세요, 저 민수예요." }, userPrompt:{ zh:"听录音并跟读", expectedKo:"여보세요, 저 민수예요." } },
         { id:"sp-2", speakerLine:{ ko:"잠깐만요, 나중에 다시 전화할게요.", zh:"稍等，我等下再打给你。", audioText:"잠깐만요, 나중에 다시 전화할게요." }, userPrompt:{ zh:"听录音并跟读", expectedKo:"잠깐만요, 나중에 다시 전화할게요." } }
       ]
     },
@@ -4082,7 +4083,7 @@ const LESSONS = {
         { ko: "동생", rr: "dong-saeng", zh: "弟弟／妹妹（不分性别）" },
         { ko: "할아버지", rr: "ha-ra-beo-ji", zh: "爷爷；外公" },
         { ko: "할머니", rr: "hal-meo-ni", zh: "奶奶；外婆" },
-        { ko: "명", rr: "myeong", zh: "位；口（人的量词）" }
+        { ko: "명", rr: "myeong", zh: "个（人）、名（数人的量词）" }
       ],
       keyPatterns: [
         { pattern: "우리 가족은 [고유어 수] + 명이에요", zh: "我家有……口人（人数用固有词数字）", example: "우리 가족은 네 명이에요." },
@@ -8279,7 +8280,7 @@ const LESSONS = {
     challenge: {
       scenarioZh: "在语言交换上介绍你的生活习惯。试着说四句：一句用'-는 걸 좋아해요'、一句用'-는 건'当话题、一句用'-는 게 좋아요'给对方建议、一句用过去冠形形 + '거예요'介绍一样东西。",
       checklist: ["动词有没有先名词化再接助词", "缩略形跟对助词了吗（게/걸/건）", "'거예요'有没有写成'거에요'", "冠形词形的时态选对了吗"],
-      sampleAnswerKo: "저는 새로운 음식을 만드는 걸 좋아해요. 그런데 설거지하는 건 정말 싫어요. 요리를 배우고 싶으면 유튜브를 보는 게 좋아요. 이 사진은 지난주에 만든 거예요.",
+      sampleAnswerKo: "저는 새로운 음식을 만드는 걸 좋아해요. 그런데 설거지하는 건 정말 싫어요. 요리를 배우고 싶으면 유튜브를 보는 게 좋아요. 이 사진은 지난주에 찍은 거예요.",
       selfRating: true
     },
     wrapReview: {
@@ -8776,7 +8777,7 @@ const LESSONS = {
     learn: {
       intro: "间接引语的骨架是〈原句变成한다体 + 고 + 하다〉。麻烦的地方只在第一步——把原句变成한다体时，动词、形容词、名词各有各的形式。看熟下面的表就掌握了八成。",
       dialogue: [
-        { speaker: "지민", ko: "레이 씨, 민수 씨한테서 연락 왔어요?", zh: "小雷，敏秀联系你了吗？" },
+        { speaker: "지민", ko: "레이 씨, 민수 씨한테서 연락 왔어요?", zh: "小雷，敏洙联系你了吗？" },
         { speaker: "왕레이", ko: "네. 내일 아침에 온다고 했어요.", zh: "嗯。他说明天早上来。" },
         { speaker: "지민", ko: "그래요? 저한테는 좀 늦는다고 했는데요.", zh: "是吗？跟我说的是会晚一点。" },
         { speaker: "왕레이", ko: "아, 그리고 지민 씨도 오냐고 물어봤어요.", zh: "啊，他还问智敏你来不来。" }
@@ -8851,7 +8852,7 @@ const LESSONS = {
       scenario: "试着把朋友说过的话转达给第三个人：他说什么、问了什么。",
       selfRatingOptions: ["很准确 👍", "有点像 🙂", "再练一次 🔁"],
       exchanges: [
-        { id:"sp-1", speakerLine:{ ko:"민수 씨한테서 연락 왔어요?", zh:"敏秀联系你了吗？", audioText:"민수 씨한테서 연락 왔어요?" }, userPrompt:{ zh:"听录音并跟读——起头询问", expectedKo:"민수 씨한테서 연락 왔어요?" } },
+        { id:"sp-1", speakerLine:{ ko:"민수 씨한테서 연락 왔어요?", zh:"敏洙联系你了吗？", audioText:"민수 씨한테서 연락 왔어요?" }, userPrompt:{ zh:"听录音并跟读——起头询问", expectedKo:"민수 씨한테서 연락 왔어요?" } },
         { id:"sp-2", speakerLine:{ ko:"네. 내일 아침에 온다고 했어요.", zh:"嗯。他说明天早上来。", audioText:"네. 내일 아침에 온다고 했어요." }, userPrompt:{ zh:"听录音并跟读——转述动词现在", expectedKo:"네. 내일 아침에 온다고 했어요." } },
         { id:"sp-3", speakerLine:{ ko:"저한테는 좀 늦는다고 했어요.", zh:"跟我说的是会晚一点。", audioText:"저한테는 좀 늦는다고 했어요." }, userPrompt:{ zh:"听录音并跟读——有收音用-는다고", expectedKo:"저한테는 좀 늦는다고 했어요." } },
         { id:"sp-4", speakerLine:{ ko:"음식이 정말 맛있다고 했어요.", zh:"他说菜真的很好吃。", audioText:"음식이 정말 맛있다고 했어요." }, userPrompt:{ zh:"听录音并跟读——形容词不加ㄴ/는", expectedKo:"음식이 정말 맛있다고 했어요." } },
@@ -8901,7 +8902,7 @@ const LESSONS = {
       dialogue: [
         { speaker: "지민", ko: "선생님이 뭐라고 하셨어요?", zh: "老师说什么了？" },
         { speaker: "왕레이", ko: "숙제를 금요일까지 내라고 하셨어요.", zh: "说作业周五之前交。" },
-        { speaker: "지민", ko: "아, 그리고 민수 씨는요?", zh: "啊，那敏秀呢？" },
+        { speaker: "지민", ko: "아, 그리고 민수 씨는요?", zh: "啊，那敏洙呢？" },
         { speaker: "왕레이", ko: "주말에 같이 도서관에 가자고 했어요. 노트도 좀 빌려 달라고 하고요.", zh: "他提议周末一起去图书馆。还说想借一下笔记。" }
       ],
       vocabulary: [
@@ -8974,7 +8975,7 @@ const LESSONS = {
       exchanges: [
         { id:"sp-1", speakerLine:{ ko:"선생님이 뭐라고 하셨어요?", zh:"老师说什么了？", audioText:"선생님이 뭐라고 하셨어요?" }, userPrompt:{ zh:"听录音并跟读——问转述内容", expectedKo:"선생님이 뭐라고 하셨어요?" } },
         { id:"sp-2", speakerLine:{ ko:"숙제를 금요일까지 내라고 하셨어요.", zh:"说作业周五之前交。", audioText:"숙제를 금요일까지 내라고 하셨어요." }, userPrompt:{ zh:"听录音并跟读——转述命令", expectedKo:"숙제를 금요일까지 내라고 하셨어요." } },
-        { id:"sp-3", speakerLine:{ ko:"민수 씨가 주말에 같이 도서관에 가자고 했어요.", zh:"敏秀提议周末一起去图书馆。", audioText:"민수 씨가 주말에 같이 도서관에 가자고 했어요." }, userPrompt:{ zh:"听录音并跟读——转述提议", expectedKo:"민수 씨가 주말에 같이 도서관에 가자고 했어요." } },
+        { id:"sp-3", speakerLine:{ ko:"민수 씨가 주말에 같이 도서관에 가자고 했어요.", zh:"敏洙提议周末一起去图书馆。", audioText:"민수 씨가 주말에 같이 도서관에 가자고 했어요." }, userPrompt:{ zh:"听录音并跟读——转述提议", expectedKo:"민수 씨가 주말에 같이 도서관에 가자고 했어요." } },
         { id:"sp-4", speakerLine:{ ko:"노트를 좀 빌려 달라고 했어요.", zh:"他说想借一下笔记。", audioText:"노트를 좀 빌려 달라고 했어요." }, userPrompt:{ zh:"听录音并跟读——转述请求（给自己）", expectedKo:"노트를 좀 빌려 달라고 했어요." } },
         { id:"sp-5", speakerLine:{ ko:"절대 늦지 말라고 했어요.", zh:"他说千万别迟到。", audioText:"절대 늦지 말라고 했어요." }, userPrompt:{ zh:"听录音并跟读——转述否定命令", expectedKo:"절대 늦지 말라고 했어요." } },
         { id:"sp-6", speakerLine:{ ko:"친구가 내일 같이 밥 먹재요.", zh:"朋友说明天一起吃饭。", audioText:"친구가 내일 같이 밥 먹재요." }, userPrompt:{ zh:"听录音并跟读——口语缩略形'-재요'", expectedKo:"친구가 내일 같이 밥 먹재요." } }
@@ -18437,7 +18438,7 @@ const LESSONS = {
       ],
       vocabulary: [
         { ko: "독백", rr: "dok-baek", zh: "独白（读[독빽]）" },
-        { ko: "진행", rr: "jin-haeng", zh: "主持（B2 已学动词形，此处名词）" },
+        { ko: "진행", rr: "jin-haeng", zh: "进行、推进；主持" },
         { ko: "화제 전환", rr: "hwa-je jeon-hwan", zh: "话题转换（전환＝C1 M1-L1）" },
         { ko: "덧붙임", rr: "deot-bu-chim", zh: "补充说明（덧붙이다的名词化）" },
         { ko: "얼버무리다", rr: "eol-beo-mu-ri-da", zh: "含糊带过（B2 M7-L2 已学，此处复习）" },
@@ -32352,8 +32353,8 @@ const CULTURE_ITEMS = [
     items:[
       { ko:"서울시 마포구 양화로 45", rr:"seo-ul-si ma-po-gu yang-hwa-ro 45", zh:"首尔市麻浦区杨花路45", note:"顺序是 시(市)→구(区)→로/길(路)→号码。2014年起官方用这种「도로명주소」（道路名地址）。" },
       { ko:"동 / 로 / 길", rr:"dong / ro / gil", zh:"洞 / 路 / 街", note:"旧制「지번주소」用「동」，新制用「로·길」。两套并存，老一辈仍常报「동」。" },
-      { ko:"김민수", rr:"gim-min-su", zh:"金敏秀", note:"姓1字 + 名2字是最典型的结构。김·이·박·최·정 是最常见的五个姓。" },
-      { ko:"김민수 씨 / 민수 씨", rr:"gim-min-su ssi / min-su ssi", zh:"金敏秀先生 / 敏秀", note:"⚠️ 「씨」加在**全名**或**名**后面。只加在姓后面（「김 씨」）会显得生疏甚至不客气。" },
+      { ko:"김민수", rr:"gim-min-su", zh:"金敏洙", note:"姓1字 + 名2字是最典型的结构。김·이·박·최·정 是最常见的五个姓。" },
+      { ko:"김민수 씨 / 민수 씨", rr:"gim-min-su ssi / min-su ssi", zh:"金敏洙先生 / 敏洙", note:"⚠️ 「씨」加在**全名**或**名**后面。只加在姓后面（「김 씨」）会显得生疏甚至不客气。" },
       { ko:"선생님 / 사장님", rr:"seon-saeng-nim / sa-jang-nim", zh:"老师 / 社长", note:"「님」跟在职称后面，是职场和校园里最安全的称呼方式。" },
       { ko:"저기요 / 여기요", rr:"jeo-gi-yo / yeo-gi-yo", zh:"（叫人时）不好意思", note:"不知道对方名字和职称时，用这个最保险，别硬猜称呼。" }
     ] },
@@ -34437,6 +34438,7 @@ document.addEventListener("DOMContentLoaded", () => { applyRomanizationClass(); 
 </script>
 <!-- 2026-12 升级：引擎 → 内容 → 学习功能。全部在 DOMContentLoaded 前执行。 -->
 <script src="./js/kj-core.js"></script>
+<script src="./js/kj-sound.js"></script>
 <script src="./js/content-foundations.js"></script>
 <script src="./js/content-grammar.js"></script>
 <script src="./js/content-grammar-a1.js"></script>
@@ -34474,9 +34476,20 @@ document.addEventListener("DOMContentLoaded", () => { applyRomanizationClass(); 
 <script src="./js/content-vocab-a2.js"></script>
 <script src="./js/content-vocab-b1.js"></script>
 <script src="./js/content-vocab-b2.js"></script>
+<script src="./js/content-vocab-b2b.js"></script>
+<script src="./js/content-vocab-b2c.js"></script>
 <script src="./js/content-vocab-c1.js"></script>
 <script src="./js/content-vocab-c2.js"></script>
+<script src="./js/content-vocab-c1b.js"></script>
+<script src="./js/content-vocab-c1c.js"></script>
+<script src="./js/content-vocab-c1d.js"></script>
+<script src="./js/content-vocab-c2b.js"></script>
+<script src="./js/content-vocab-c2c.js"></script>
+<script src="./js/content-vocab-c2d.js"></script>
+<script src="./js/content-vocab-c2e.js"></script>
 <script src="./js/content-vocab-ex.js"></script>
+<script src="./js/content-vocab-ex2.js"></script>
+<script src="./js/content-vocab-colloc.js"></script>
 <script src="./js/content-grammar-eli5.js"></script>
 <script src="./js/kj-grammar-v2.js"></script>
 <script src="./js/content-phrasebook.js"></script>
@@ -34493,24 +34506,51 @@ document.addEventListener("DOMContentLoaded", () => { applyRomanizationClass(); 
 <script src="./js/content-audit-items.js"></script>
 <!--KJ-CONTENT-SCRIPTS-->
 <script src="./js/content-grammar-sub.js"></script>
+<script src="./js/content-grammar-sub2.js"></script>
 <script src="./js/kj-grammar-sub.js"></script>
 <script src="./js/content-ibt-a.js"></script>
 <script src="./js/content-ibt-b.js"></script>
 <script src="./js/kj-ibt.js"></script>
 <script src="./js/content-worksims.js"></script>
+<script src="./js/content-worksim-extra.js"></script>
 <script src="./js/kj-worksim.js"></script>
+<script src="./js/kj-external.js"></script>
 <script src="./js/content-audio-links.js"></script>
+<script src="./js/content-audio-books.js"></script>
+<script src="./js/content-external-tasks.js"></script>
 <script src="./js/kj-audio-lab.js"></script>
+<script src="./js/kj-audio-backup.js"></script>
+<script src="./js/kj-audio-books.js"></script>
+<script src="./js/content-audio-plan.js"></script>
+<script src="./js/kj-audio-plan.js"></script>
 <script src="./js/kj-corpus.js"></script>
 <script src="./js/kj-morph.js"></script>
 <script src="./js/kj-vocab.js"></script>
+<script src="./js/kj-bd-rules.js"></script>
 <script src="./js/kj-autobd.js"></script>
 <script src="./js/content-breakdown-reviewed-a.js"></script>
 <script src="./js/content-breakdown-reviewed-b.js"></script>
 <script src="./js/content-breakdown-reviewed-c.js"></script>
 <script src="./js/content-breakdown-reviewed-d.js"></script>
 <script src="./js/content-breakdown-reviewed-e.js"></script>
+<script src="./js/content-breakdown-reviewed-f.js"></script>
+<script src="./js/content-breakdown-reviewed-g.js"></script>
+<script src="./js/content-breakdown-reviewed-h.js"></script>
+<script src="./js/content-breakdown-reviewed-i.js"></script>
+<script src="./js/content-breakdown-reviewed-j.js"></script>
+<script src="./js/content-breakdown-reviewed-k.js"></script>
+<script src="./js/content-breakdown-reviewed-l.js"></script>
+<script src="./js/content-breakdown-reviewed-m.js"></script>
+<script src="./js/content-breakdown-reviewed-n.js"></script>
+<script src="./js/content-breakdown-reviewed-o.js"></script>
+<script src="./js/content-breakdown-reviewed-p.js"></script>
+<script src="./js/content-breakdown-reviewed-q.js"></script>
+<script src="./js/content-breakdown-fix.js"></script>
 <script src="./js/kj-study.js"></script>
+<script src="./js/content-route.js"></script>
+<script src="./js/content-route-steps.js"></script>
+<script src="./js/kj-time.js"></script>
+<script src="./js/kj-route.js"></script>
 <script src="./js/kj-audit-v2.js"></script>
 </body>
 </html>
